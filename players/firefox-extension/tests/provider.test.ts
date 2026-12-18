@@ -24,7 +24,7 @@ describe('Firefox command router', () => {
         expect(tabs.create).toHaveBeenCalledTimes(1);
         expect(sendMessage).toHaveBeenCalledWith(41, {
             type: 'loadVideo', commandId: 'c2', roomId: 'r1', itemId: 'i2', videoId: videoB, position: 7,
-            presentation: true, volume: .75, paused: false,
+            presentation: true, volume: .75, paused: false, pitchSemitones: 0,
         });
         expect(tabs.update).not.toHaveBeenCalled();
         expect(state.tabId).toBe(41);

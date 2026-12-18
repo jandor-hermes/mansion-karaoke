@@ -3,13 +3,14 @@ import { parseLoadVideoResult, type LoadVideoCommand } from './load-video';
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 export type PlaybackIdentity = { commandId: string; roomId: string; itemId: string; videoId: string };
-export type PlayerState = Partial<PlaybackIdentity> & { tabId: number | null; windowId?: number | null; status: PlayerStatus; presentation?: boolean; volume?: number; desiredPaused?: boolean };
+export type PlayerState = Partial<PlaybackIdentity> & { tabId: number | null; windowId?: number | null; status: PlayerStatus; presentation?: boolean; volume?: number; desiredPaused?: boolean; pitchSemitones?: number };
 export type BrowserTabs = { get(id: number): Promise<{ id?: number; windowId?: number }>; create(options: { url: string; active: boolean }): Promise<{ id?: number; windowId?: number }>; update(id: number, options: { url?: string; active?: boolean }): Promise<unknown>; sendMessage?: (tabId: number, message: unknown) => Promise<unknown> };
 export type BrowserWindows = { update(id: number, options: { state: 'fullscreen' }): Promise<unknown> };
 export type ContentCommand =
     | { type: 'pause' | 'resume' | 'fullscreen' | 'skip' }
     | { type: 'setVolume'; volume: number }
-    | (LoadVideoCommand & PlaybackIdentity & { presentation?: boolean; volume?: number; paused?: boolean });
+    | { type: 'pitchSet'; itemId: string; playCommandId: string; pitchSemitones: number }
+    | (LoadVideoCommand & PlaybackIdentity & { presentation?: boolean; volume?: number; paused?: boolean; pitchSemitones?: number });
 export type SendMessage = (tabId: number, message: ContentCommand) => Promise<unknown>;
 export const createInitialPlayerState = (): PlayerState => ({ tabId: null, windowId: null, status: 'idle', volume: .75 });
 const debug = (...args: unknown[]) => console.debug('[karaoke-player]', ...args);
@@ -35,7 +36,7 @@ export class CommandRouter {
         if (command.type === 'play') {
             const identity = { commandId: command.commandId, itemId: command.itemId, videoId: command.videoId, roomId: command.roomId };
             const presentation = !this.hostControlsPresentation;
-            Object.assign(state, identity, { status: 'loading', presentation: state.presentation || presentation });
+            Object.assign(state, identity, { status: 'loading', pitchSemitones: command.pitchSemitones, presentation: state.presentation || presentation });
             const volume = state.volume ?? .75;
             const paused = state.desiredPaused ?? false;
             // Immutable document bootstrap: old documents cannot ask for a new identity.
@@ -58,7 +59,7 @@ export class CommandRouter {
                 return;
             }
             try {
-                const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: 'loadVideo', ...identity, position: command.position, presentation, volume, paused }));
+                const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: 'loadVideo', ...identity, position: command.position, presentation, volume, paused, pitchSemitones: command.pitchSemitones }));
                 if (result?.ok && result.videoId === command.videoId) {
                     debug('play applied in existing document', { commandId: command.commandId, videoId: result.videoId, mode: result.mode });
                     if (!this.hostControlsPresentation && state.windowId != null && this.windows) await this.windows.update(state.windowId, { state: 'fullscreen' });
@@ -72,9 +73,21 @@ export class CommandRouter {
         }
         if (command.type === 'skip') {
             // Retire first, even when messaging fails. Late events must not advance anything.
-            delete state.commandId; delete state.itemId; delete state.videoId; delete state.roomId;
+            delete state.commandId; delete state.itemId; delete state.videoId; delete state.roomId; delete state.pitchSemitones;
             state.status = 'idle'; state.desiredPaused = false;
             if (state.tabId !== null) await this.sendMessage(state.tabId, { type: 'skip' });
+            return;
+        }
+        if (command.type === 'setPitch') {
+            // Identity guard: a control for an old play generation (or a different
+            // item) must never touch the current session.
+            if (command.playCommandId !== state.commandId || command.itemId !== state.itemId) {
+                debug('setPitch ignored for stale generation', { commandId: command.commandId, playCommandId: command.playCommandId });
+                return;
+            }
+            state.pitchSemitones = command.pitchSemitones;
+            if (state.tabId === null) return;
+            await this.sendMessage(state.tabId, { type: 'pitchSet', itemId: command.itemId, playCommandId: command.playCommandId, pitchSemitones: command.pitchSemitones });
             return;
         }
         if (command.type === 'fullscreen') {

@@ -6041,6 +6041,8 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
   var nonEmptyString = external_exports.string().min(1).refine((value) => value === value.trim(), "must be canonical");
   var itemIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
   var videoIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{11}$/);
+  var pitchSemitonesValueSchema = external_exports.number().int().min(-6).max(6);
+  var pitchSemitonesSchema = pitchSemitonesValueSchema.default(0);
   var timestamp = external_exports.number().finite().int().nonnegative();
   var sequence = external_exports.number().int().positive();
   var commandBase = external_exports.object({
@@ -6053,7 +6055,8 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       type: external_exports.literal("play"),
       itemId: itemIdSchema,
       videoId: videoIdSchema,
-      position: external_exports.number().finite().nonnegative().default(0)
+      position: external_exports.number().finite().nonnegative().default(0),
+      pitchSemitones: pitchSemitonesSchema
     }),
     commandBase.extend({ type: external_exports.literal("pause") }),
     commandBase.extend({ type: external_exports.literal("resume") }),
@@ -6061,6 +6064,12 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     commandBase.extend({
       type: external_exports.literal("setVolume"),
       volume: external_exports.number().finite().min(0).max(1)
+    }),
+    commandBase.extend({
+      type: external_exports.literal("setPitch"),
+      pitchSemitones: pitchSemitonesValueSchema,
+      playCommandId: nonEmptyString,
+      itemId: itemIdSchema
     }),
     commandBase.extend({ type: external_exports.literal("fullscreen") })
   ]);
@@ -6070,10 +6079,17 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     sequence,
     timestamp
   });
+  var pitchStatusSchema = external_exports.object({
+    status: external_exports.enum(["applied", "bypassed", "waiting-for-gesture", "ad", "error"]),
+    semitones: pitchSemitonesSchema.optional(),
+    requestedSemitones: pitchSemitonesSchema.optional(),
+    processorLatencyMs: external_exports.number().finite().nullable().optional()
+  });
   var itemEvent = eventBase.extend({
     itemId: itemIdSchema,
     videoId: videoIdSchema,
-    position: external_exports.number().finite().nonnegative().optional()
+    position: external_exports.number().finite().nonnegative().optional(),
+    pitchStatus: pitchStatusSchema.optional()
   });
   var playbackEventSchema = external_exports.discriminatedUnion("type", [
     itemEvent.extend({ type: external_exports.literal("ready") }),
@@ -6120,6 +6136,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       itemId,
       videoId,
       position,
+      pitchSemitones: typeof value.pitchSemitones === "number" && Number.isInteger(value.pitchSemitones) ? value.pitchSemitones : 0,
       presentation: value.presentation === true,
       paused: value.paused === true,
       volume: typeof value.volume === "number" && value.volume >= 0 && value.volume <= 1 ? value.volume : 0.75
@@ -6145,11 +6162,13 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     const adShowing = () => !!document.querySelector(".ad-showing, .ad-interrupting");
     let pitchEnabled = false;
     let pitchVideoId = null;
+    let serverPitch = null;
     async function retirePitchExperiment() {
-      const enabled = pitchEnabled;
+      const active = pitchEnabled || serverPitch !== null;
       pitchEnabled = false;
       pitchVideoId = null;
-      return enabled ? requestPitchChange(bridgeNode, channel, 0) : null;
+      serverPitch = null;
+      return active ? requestPitchChange(bridgeNode, channel, 0) : null;
     }
     let overlaySettings = null;
     let overlayInfo = { current: null, next: null, playing: false, remainingSeconds: null };
@@ -6176,7 +6195,8 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       if (!session || loading || element !== video() || !matching() || adShowing()) return;
       if (type === "playing") armed = true;
       if (type === "ended" && (!armed || !element.ended && !extra.nearEnd)) return;
-      send({ ...session, type, position: element.currentTime, ...type === "error" ? classifyYouTubeError(document, element) : {}, ...extra });
+      const pitchStatus = serverPitch && serverPitch.semitones !== 0 ? { status: serverPitch.status, semitones: serverPitch.semitones, requestedSemitones: serverPitch.semitones } : void 0;
+      send({ ...session, type, position: element.currentTime, ...pitchStatus ? { pitchStatus } : {}, ...type === "error" ? classifyYouTubeError(document, element) : {}, ...extra });
       if (type === "ended") {
         armed = false;
         retired = true;
@@ -6327,6 +6347,22 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
         if (!pitchEnabled) return { ok: false, error: "pitch not enabled for this tab" };
         return inspectPitchStatus(bridgeNode, channel, session, loadGeneration);
       }
+      if (message.type === "pitchSet") {
+        const semitones = typeof message.pitchSemitones === "number" ? clampSemitones(message.pitchSemitones) : null;
+        if (semitones === null || !session || message.itemId !== session.itemId || message.playCommandId !== session.commandId) {
+          debug("pitchSet ignored", { itemId: message.itemId, playCommandId: message.playCommandId });
+          return { ok: false, error: "stale or mismatched pitch identity" };
+        }
+        try {
+          const result = await requestPitchChange(bridgeNode, channel, semitones);
+          serverPitch = { semitones, status: String(result.status ?? "applied") };
+          return { ok: true, pitchStatus: { status: serverPitch.status, semitones, requestedSemitones: semitones } };
+        } catch (error) {
+          serverPitch = { semitones, status: "bypassed" };
+          console.warn("[karaoke-player] server pitch apply failed (bypassed)", error);
+          return { ok: false, pitchStatus: { status: "bypassed", semitones, requestedSemitones: semitones } };
+        }
+      }
       const element = video();
       if (message.type === "inspectPlayback") return session && element && !adShowing() ? { ...session, type: element.ended ? "ended" : element.paused ? "paused" : "playing", position: element.currentTime } : null;
       if (message.type === "updateSingerOverlay") {
@@ -6376,6 +6412,15 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
               else {
                 await play(current, "same-document-load");
                 if (!current.paused) report("playing", current);
+              }
+            }
+            if (result.ok && next.pitchSemitones && next.pitchSemitones !== 0 && generation === loadGeneration && session === next) {
+              try {
+                const pitchResult = await requestPitchChange(bridgeNode, channel, next.pitchSemitones);
+                if (generation === loadGeneration && session === next) serverPitch = { semitones: next.pitchSemitones, status: String(pitchResult.status ?? "applied") };
+              } catch (error) {
+                if (generation === loadGeneration && session === next) serverPitch = { semitones: next.pitchSemitones, status: "bypassed" };
+                console.warn("[karaoke-player] play-carried pitch apply failed (bypassed)", error);
               }
             }
           }

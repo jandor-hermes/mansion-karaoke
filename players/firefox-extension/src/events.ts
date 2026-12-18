@@ -1,4 +1,7 @@
-import { playbackEventSchema, type PlaybackEvent } from '../../../packages/playback-protocol/src';
+import { playbackEventSchema, pitchStatusSchema, type PlaybackEvent } from '../../../packages/playback-protocol/src/index';
+
+/** Pitch status attached to nonterminal item events. */
+export type PitchStatusWire = ReturnType<typeof pitchStatusSchema.parse>;
 
 export type ContentEvent = {
     type: string;
@@ -6,6 +9,7 @@ export type ContentEvent = {
     position?: number;
     code?: string;
     message?: string;
+    pitchStatus?: PitchStatusWire;
 };
 
 type MappedContentEvent = {
@@ -13,6 +17,7 @@ type MappedContentEvent = {
     position?: number;
     code?: string;
     message?: string;
+    pitchStatus?: PitchStatusWire;
 };
 
 const DOM_EVENT_TYPES: Record<string, MappedContentEvent['type']> = {
@@ -33,7 +38,15 @@ export function mapDomEvent(event: ContentEvent): MappedContentEvent | null {
         if (!event.code || !event.message) return null;
         return { type, position: event.position, code: event.code, message: event.message };
     }
-    return { type, position: event.position };
+    // Pitch status piggybacks on existing nonterminal item events; it never
+    // creates a new event type and never affects terminal error routing.
+    let pitchStatus: MappedContentEvent['pitchStatus'];
+    if (event.pitchStatus !== undefined) {
+        const parsed = pitchStatusSchema.safeParse(event.pitchStatus);
+        if (!parsed.success) return null;
+        pitchStatus = parsed.data;
+    }
+    return { type, position: event.position, ...(pitchStatus !== undefined ? { pitchStatus } : {}) };
 }
 
 export function enrichContentEvent(

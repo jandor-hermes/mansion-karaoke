@@ -4051,6 +4051,8 @@
   var nonEmptyString = external_exports.string().min(1).refine((value) => value === value.trim(), "must be canonical");
   var itemIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
   var videoIdSchema = external_exports.string().regex(/^[A-Za-z0-9_-]{11}$/);
+  var pitchSemitonesValueSchema = external_exports.number().int().min(-6).max(6);
+  var pitchSemitonesSchema = pitchSemitonesValueSchema.default(0);
   var timestamp = external_exports.number().finite().int().nonnegative();
   var sequence = external_exports.number().int().positive();
   var commandBase = external_exports.object({
@@ -4063,7 +4065,8 @@
       type: external_exports.literal("play"),
       itemId: itemIdSchema,
       videoId: videoIdSchema,
-      position: external_exports.number().finite().nonnegative().default(0)
+      position: external_exports.number().finite().nonnegative().default(0),
+      pitchSemitones: pitchSemitonesSchema
     }),
     commandBase.extend({ type: external_exports.literal("pause") }),
     commandBase.extend({ type: external_exports.literal("resume") }),
@@ -4071,6 +4074,12 @@
     commandBase.extend({
       type: external_exports.literal("setVolume"),
       volume: external_exports.number().finite().min(0).max(1)
+    }),
+    commandBase.extend({
+      type: external_exports.literal("setPitch"),
+      pitchSemitones: pitchSemitonesValueSchema,
+      playCommandId: nonEmptyString,
+      itemId: itemIdSchema
     }),
     commandBase.extend({ type: external_exports.literal("fullscreen") })
   ]);
@@ -4080,10 +4089,17 @@
     sequence,
     timestamp
   });
+  var pitchStatusSchema = external_exports.object({
+    status: external_exports.enum(["applied", "bypassed", "waiting-for-gesture", "ad", "error"]),
+    semitones: pitchSemitonesSchema.optional(),
+    requestedSemitones: pitchSemitonesSchema.optional(),
+    processorLatencyMs: external_exports.number().finite().nullable().optional()
+  });
   var itemEvent = eventBase.extend({
     itemId: itemIdSchema,
     videoId: videoIdSchema,
-    position: external_exports.number().finite().nonnegative().optional()
+    position: external_exports.number().finite().nonnegative().optional(),
+    pitchStatus: pitchStatusSchema.optional()
   });
   var playbackEventSchema = external_exports.discriminatedUnion("type", [
     itemEvent.extend({ type: external_exports.literal("ready") }),
@@ -4146,7 +4162,7 @@
       if (command.type === "play") {
         const identity = { commandId: command.commandId, itemId: command.itemId, videoId: command.videoId, roomId: command.roomId };
         const presentation = !this.hostControlsPresentation;
-        Object.assign(state, identity, { status: "loading", presentation: state.presentation || presentation });
+        Object.assign(state, identity, { status: "loading", pitchSemitones: command.pitchSemitones, presentation: state.presentation || presentation });
         const volume = state.volume ?? 0.75;
         const paused = state.desiredPaused ?? false;
         const bootstrap = { ...command, presentation, volume, paused };
@@ -4175,7 +4191,7 @@
           return;
         }
         try {
-          const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: "loadVideo", ...identity, position: command.position, presentation, volume, paused }));
+          const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: "loadVideo", ...identity, position: command.position, presentation, volume, paused, pitchSemitones: command.pitchSemitones }));
           if (result?.ok && result.videoId === command.videoId) {
             debug("play applied in existing document", { commandId: command.commandId, videoId: result.videoId, mode: result.mode });
             if (!this.hostControlsPresentation && state.windowId != null && this.windows) await this.windows.update(state.windowId, { state: "fullscreen" });
@@ -4194,9 +4210,20 @@
         delete state.itemId;
         delete state.videoId;
         delete state.roomId;
+        delete state.pitchSemitones;
         state.status = "idle";
         state.desiredPaused = false;
         if (state.tabId !== null) await this.sendMessage(state.tabId, { type: "skip" });
+        return;
+      }
+      if (command.type === "setPitch") {
+        if (command.playCommandId !== state.commandId || command.itemId !== state.itemId) {
+          debug("setPitch ignored for stale generation", { commandId: command.commandId, playCommandId: command.playCommandId });
+          return;
+        }
+        state.pitchSemitones = command.pitchSemitones;
+        if (state.tabId === null) return;
+        await this.sendMessage(state.tabId, { type: "pitchSet", itemId: command.itemId, playCommandId: command.playCommandId, pitchSemitones: command.pitchSemitones });
         return;
       }
       if (command.type === "fullscreen") {
@@ -4296,7 +4323,13 @@
       if (!event.code || !event.message) return null;
       return { type, position: event.position, code: event.code, message: event.message };
     }
-    return { type, position: event.position };
+    let pitchStatus;
+    if (event.pitchStatus !== void 0) {
+      const parsed = pitchStatusSchema.safeParse(event.pitchStatus);
+      if (!parsed.success) return null;
+      pitchStatus = parsed.data;
+    }
+    return { type, position: event.position, ...pitchStatus !== void 0 ? { pitchStatus } : {} };
   }
   function enrichContentEvent(input, active, previousSequence, timestamp2) {
     const mapped = mapDomEvent(input);
@@ -4463,9 +4496,10 @@
         }
         const command = snapshot.activeCommand;
         if (observed?.commandId === command.commandId && observed?.videoId === command.videoId && observed?.roomId === command.roomId && observed?.itemId === command.itemId) {
-          Object.assign(state, { commandId: command.commandId, roomId: command.roomId, itemId: command.itemId, videoId: command.videoId });
+          Object.assign(state, { commandId: command.commandId, roomId: command.roomId, itemId: command.itemId, videoId: command.videoId, pitchSemitones: command.pitchSemitones });
           await browserApi.tabs.sendMessage(state.tabId, { type: "setVolume", volume: snapshot.volume });
           await browserApi.tabs.sendMessage(state.tabId, { type: snapshot.desiredPaused ? "pause" : "resume" });
+          await browserApi.tabs.sendMessage(state.tabId, { type: "pitchSet", itemId: command.itemId, playCommandId: command.commandId, pitchSemitones: command.pitchSemitones });
           const event = enrichContentEvent(observed, state, eventSequence, Date.now());
           if (event) {
             eventSequence = event.sequence;

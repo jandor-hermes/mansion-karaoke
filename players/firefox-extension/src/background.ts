@@ -100,9 +100,13 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             }
             const command = snapshot.activeCommand;
             if (observed?.commandId === command.commandId && observed?.videoId === command.videoId && observed?.roomId === command.roomId && observed?.itemId === command.itemId) {
-                Object.assign(state, { commandId: command.commandId, roomId: command.roomId, itemId: command.itemId, videoId: command.videoId });
+                Object.assign(state, { commandId: command.commandId, roomId: command.roomId, itemId: command.itemId, videoId: command.videoId, pitchSemitones: command.pitchSemitones });
                 await browserApi.tabs.sendMessage(state.tabId!, { type: 'setVolume', volume: snapshot.volume });
                 await browserApi.tabs.sendMessage(state.tabId!, { type: snapshot.desiredPaused ? 'pause' : 'resume' });
+                // Idempotent pitch convergence: the authoritative play snapshot's
+                // pitch (possibly superseded by a later setPitch write into
+                // activeCommand) is pushed without navigating or reloading.
+                await browserApi.tabs.sendMessage(state.tabId!, { type: 'pitchSet', itemId: command.itemId, playCommandId: command.commandId, pitchSemitones: command.pitchSemitones });
                 const event = enrichContentEvent(observed, state, eventSequence, Date.now());
                 if (event) { eventSequence = event.sequence; await publish(event); }
             } else await apply(command);
