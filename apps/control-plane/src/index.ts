@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
-import { itemIdSchema, videoIdSchema, playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src/index.js';
+import { itemIdSchema, pitchSemitonesValueSchema, videoIdSchema, playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src/index.js';
 import { createUnavailableSearchAdapter, type SearchAdapter } from './search.js';
 import { guestPage, guestWorker } from './guest-ui.js';
 import { chooseInsertionIndex, chooseNextIndex, normalizeSinger, type Placement, type SchedulerState, type SchedulingItem } from './auto-kj.js';
@@ -18,6 +18,7 @@ export type QueueItem = {
     duration?: string;
     thumbnail?: string;
     requestedBy?: string;
+    pitchSemitones: number;
 };
 export type SuggestionAdapter = { suggest(query: string): Promise<string[]> };
 type Options = {
@@ -44,7 +45,8 @@ function parseQueueItem(value: unknown): QueueItem | null {
     if (!value || typeof value !== 'object') return null;
     const candidate = value as Record<string, unknown>;
     if (!itemIdSchema.safeParse(candidate.itemId).success || !videoIdSchema.safeParse(candidate.videoId).success) return null;
-    const item: QueueItem = { itemId: candidate.itemId as string, videoId: candidate.videoId as string };
+    if (candidate.pitchSemitones !== undefined && !pitchSemitonesValueSchema.safeParse(candidate.pitchSemitones).success) return null;
+    const item: QueueItem = { itemId: candidate.itemId as string, videoId: candidate.videoId as string, pitchSemitones: typeof candidate.pitchSemitones === 'number' ? candidate.pitchSemitones : 0 };
     for (const field of queueMetadataFields) {
         if (candidate[field] !== undefined && typeof candidate[field] !== 'string') return null;
         if (typeof candidate[field] === 'string') item[field] = candidate[field];
@@ -187,7 +189,7 @@ export function createControlPlane(options: Options): ControlPlane {
         if (current) {
             const singerKey = normalizeSinger(current.requestedBy);
             singerState.lastTurnBySinger.set(singerKey, ++turnCounter);
-            issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0 }));
+            issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0, pitchSemitones: current.pitchSemitones }));
         }
         else activeCommand = null;
     };
@@ -308,7 +310,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 schedule(value, 'manual');
                 current = value;
                 singerState.lastTurnBySinger.set(normalizeSinger(current.requestedBy), ++turnCounter);
-                issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0 }));
+                issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0, pitchSemitones: current.pitchSemitones }));
                 return send(response, 201, { current: serializeItem(current), queue: queue.map(serializeItem), history });
             }
             if (request.method === 'POST' && urlObject.pathname === '/queue/play') {
@@ -321,7 +323,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 if (current) { issue(commandFor('skip')); remember(current, 'replaced'); }
                 current = selected;
                 singerState.lastTurnBySinger.set(normalizeSinger(current.requestedBy), ++turnCounter);
-                issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0 }));
+                issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0, pitchSemitones: current.pitchSemitones }));
                 return send(response, 200, { current: serializeItem(current), queue: queue.map(serializeItem), history });
             }
             if (request.method === 'POST' && urlObject.pathname === '/queue/clear') {
@@ -365,6 +367,24 @@ export function createControlPlane(options: Options): ControlPlane {
                 else if (event.type === 'playing' || event.type === 'paused') { playback.error = null; loadingDeadline = null; }
                 if (event.type === 'ended') { remember(current, 'ended', event.timestamp); const previousSinger = singerOfCurrent(); current = null; startNext(previousSinger); }
                 return send(response, 204);
+            }
+            if (request.method === 'POST' && urlObject.pathname === '/control/pitch') {
+                const value = await body(request) as { itemId?: unknown; pitchSemitones?: unknown };
+                if (!itemIdSchema.safeParse(value.itemId).success) return send(response, 400, { error: 'valid itemId required' });
+                const parsed = pitchSemitonesValueSchema.safeParse(value.pitchSemitones);
+                if (!parsed.success) return send(response, 400, { error: 'pitchSemitones must be an integer between -6 and 6' });
+                if (current && current.itemId === value.itemId) {
+                    current.pitchSemitones = parsed.data;
+                    if (activeCommand?.commandId) {
+                        activeCommand.pitchSemitones = parsed.data;
+                        issue(commandFor('setPitch', { pitchSemitones: parsed.data, playCommandId: activeCommand.commandId, itemId: value.itemId }));
+                    }
+                } else {
+                    const item = queue.find((entry) => entry.itemId === value.itemId);
+                    if (!item) return send(response, 404, { error: 'item not found' });
+                    item.pitchSemitones = parsed.data;
+                }
+                return send(response, 200, { current: current && serializeItem(current), queue: queue.map(serializeItem) });
             }
             if (request.method === 'POST' && urlObject.pathname === '/control/auto-kj') {
                 const value = await body(request) as { enabled?: unknown };

@@ -6,7 +6,7 @@ const videoIds: Record<string, string> = {
     next: '3JZ_D3ELwOQ', now: 'ScMzIvxBSi4',
 };
 const canonicalVideoId = (value: string) => videoIds[value] ?? value;
-const item = (videoId: string, itemId = `item-${videoId}`) => ({ videoId: canonicalVideoId(videoId), itemId });
+const item = (videoId: string, itemId = `item-${videoId}`) => ({ videoId: canonicalVideoId(videoId), itemId, pitchSemitones: 0 });
 // /status and queue-mutation responses now carry the Auto-KJ placement field.
 const queued = (name: string, placement: 'auto' | 'manual' = 'auto') => ({ ...item(name), placement });
 let planes: ControlPlane[] = [];

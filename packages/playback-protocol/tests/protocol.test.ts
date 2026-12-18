@@ -19,6 +19,7 @@ describe('playback command protocol', () => {
             videoId,
             position: 12.5,
             issuedAt: 1710000000000,
+            pitchSemitones: 0,
         };
 
         expect(playbackCommandSchema.parse(command)).toEqual(command);
@@ -34,6 +35,62 @@ describe('playback command protocol', () => {
         const base = { commandId: 'cmd-1', roomId: 'room-1', issuedAt: 1710000000000 };
         expect(playbackCommandSchema.safeParse({ ...base, type: 'setVolume', volume: 1.1 }).success).toBe(false);
         expect(playbackCommandSchema.safeParse({ ...base, type: 'play', itemId: 'item-1', videoId, position: -1 }).success).toBe(false);
+    });
+});
+
+describe('pitch protocol', () => {
+    const base = { commandId: 'cmd-1', roomId: 'room-1', issuedAt: 1710000000000 };
+
+    it('defaults play pitchSemitones to zero and accepts every integer in range', () => {
+        const play = { ...base, type: 'play', itemId: 'item-1', videoId };
+        expect(playbackCommandSchema.parse(play).pitchSemitones).toBe(0);
+        for (let semitones = -6; semitones <= 6; semitones += 1) {
+            expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: semitones }).success).toBe(true);
+        }
+    });
+
+    it('rejects out-of-range, fractional, and nonnumeric play pitchSemitones', () => {
+        const play = { ...base, type: 'play', itemId: 'item-1', videoId };
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: -7 }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: 7 }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: 0.5 }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: '2' }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: null }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: Number.NaN }).success).toBe(false);
+    });
+
+    it('accepts a setPitch command tied to the active play command identity', () => {
+        const command = { ...base, type: 'setPitch', pitchSemitones: -2, playCommandId: 'play-cmd-1', itemId: 'item-1' };
+        expect(playbackCommandSchema.parse(command)).toEqual(command);
+    });
+
+    it('rejects malformed setPitch commands', () => {
+        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 3, playCommandId: '', itemId: 'item-1' }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 3, playCommandId: 'play-cmd-1' }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', playCommandId: 'play-cmd-1', itemId: 'item-1' }).success).toBe(false);
+        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 8, playCommandId: 'play-cmd-1', itemId: 'item-1' }).success).toBe(false);
+    });
+
+    it('keeps legacy events valid and accepts optional pitch status', () => {
+        const event = { type: 'playing', commandId: 'cmd-1', roomId: 'room-1', sequence: 1, timestamp: 1, itemId: 'item-1', videoId };
+        expect(playbackEventSchema.safeParse(event).success).toBe(true);
+        expect(playbackEventSchema.parse(event)).not.toHaveProperty('pitchStatus');
+        const withPitch = { ...event, pitchStatus: { status: 'applied', semitones: -2, requestedSemitones: -2, processorLatencyMs: 145 } };
+        expect(playbackEventSchema.parse(withPitch)).toEqual(withPitch);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'waiting-for-gesture' } }).success).toBe(true);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'ad' } }).success).toBe(true);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'bypassed' } }).success).toBe(true);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'error' } }).success).toBe(true);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', processorLatencyMs: null } }).success).toBe(true);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied' } }).success).toBe(true);
+    });
+
+    it('rejects malformed pitch status payloads', () => {
+        const event = { type: 'playing', commandId: 'cmd-1', roomId: 'room-1', sequence: 1, timestamp: 1, itemId: 'item-1', videoId };
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'pending' } }).success).toBe(false);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', semitones: 0.5 } }).success).toBe(false);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', semitones: -9 } }).success).toBe(false);
+        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', processorLatencyMs: '145' } }).success).toBe(false);
     });
 });
 
