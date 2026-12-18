@@ -6090,6 +6090,16 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     })
   ]);
 
+  // src/pitch/pitch-messages.ts
+  var SEMITONE_MIN = -6;
+  var SEMITONE_MAX = 6;
+  function clampSemitones(value) {
+    if (!Number.isFinite(value) || !Number.isInteger(value)) return 0;
+    if (value < SEMITONE_MIN) return SEMITONE_MIN;
+    if (value > SEMITONE_MAX) return SEMITONE_MAX;
+    return value;
+  }
+
   // src/content.ts
   var video = () => document.querySelector("video");
   function classifyYouTubeError(documentLike, element) {
@@ -6133,6 +6143,14 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     let playRetry;
     const MAX_PLAY_ATTEMPTS = 4;
     const adShowing = () => !!document.querySelector(".ad-showing, .ad-interrupting");
+    let pitchEnabled = false;
+    let pitchVideoId = null;
+    async function retirePitchExperiment() {
+      const enabled = pitchEnabled;
+      pitchEnabled = false;
+      pitchVideoId = null;
+      return enabled ? requestPitchChange(bridgeNode, channel, 0) : null;
+    }
     let overlaySettings = null;
     let overlayInfo = { current: null, next: null, playing: false, remainingSeconds: null };
     const renderOverlay = () => {
@@ -6162,6 +6180,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       if (type === "ended") {
         armed = false;
         retired = true;
+        void retirePitchExperiment().catch((error) => console.warn("[karaoke-player] pitch bypass on end failed", error));
       }
     };
     const present = () => {
@@ -6254,6 +6273,9 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       if (element.readyState >= 1) prepare();
     };
     const observer = new MutationObserver(() => {
+      if (pitchEnabled && new URL(location.href).searchParams.get("v") !== pitchVideoId) {
+        void retirePitchExperiment().catch((error) => console.warn("[karaoke-player] pitch bypass on navigation failed", error));
+      }
       attach();
       if (session?.presentation) {
         const root = document.documentElement;
@@ -6286,6 +6308,25 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       const message = raw;
       if (!message || typeof message !== "object") return;
       debug("content command received", { type: message.type, commandId: message.commandId, videoId: message.videoId });
+      if (message.type === "pitchEnable" && typeof message.tabId === "number") {
+        pitchEnabled = true;
+        pitchVideoId = new URL(location.href).searchParams.get("v");
+        return { ok: true };
+      }
+      if (message.type === "pitchDisable") {
+        return { ok: true, ...await retirePitchExperiment() };
+      }
+      if ((message.type === "pitchDebug" || message.type === "inspectPitch") && pitchEnabled && new URL(location.href).searchParams.get("v") !== pitchVideoId) {
+        await retirePitchExperiment();
+      }
+      if (message.type === "pitchDebug" && typeof message.semitones === "number") {
+        if (!pitchEnabled) return { ok: false, error: "pitch not enabled for this tab" };
+        return requestPitchChange(bridgeNode, channel, clampSemitones(message.semitones));
+      }
+      if (message.type === "inspectPitch") {
+        if (!pitchEnabled) return { ok: false, error: "pitch not enabled for this tab" };
+        return inspectPitchStatus(bridgeNode, channel, session, loadGeneration);
+      }
       const element = video();
       if (message.type === "inspectPlayback") return session && element && !adShowing() ? { ...session, type: element.ended ? "ended" : element.paused ? "paused" : "playing", position: element.currentTime } : null;
       if (message.type === "updateSingerOverlay") {
@@ -6300,6 +6341,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
         armed = false;
         retired = true;
         element?.pause();
+        await retirePitchExperiment().catch((error) => console.warn("[karaoke-player] pitch bypass on skip failed", error));
         return;
       }
       const load = parseLoadVideoCommand(message);
@@ -6317,6 +6359,8 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
           playRetry = void 0;
         }
         try {
+          await retirePitchExperiment().catch((error) => console.warn("[karaoke-player] pitch bypass before load failed", error));
+          if (generation !== loadGeneration) return;
           const result = await requestPageLoad(bridgeNode, channel, load);
           debug("content load resolved", { commandId: next.commandId, videoId: next.videoId, ok: result.ok, mode: result.mode, error: result.error });
           if (generation !== loadGeneration) return result;
@@ -6377,6 +6421,60 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       }
     });
     return observer;
+  }
+  async function requestPitchChange(node, channel, semitones) {
+    const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return new Promise((resolve, reject) => {
+      const responseEvent = `karaoke-pitch-response-${channel}`;
+      const timeout = setTimeout(() => {
+        node.removeEventListener(responseEvent, onResponse);
+        reject(new Error("pitch bridge response timed out"));
+      }, semitones === 0 ? 3e3 : 3e4);
+      const onResponse = () => {
+        try {
+          const data = JSON.parse(node.dataset.karaokePitchResponse ?? "null");
+          if (data && data.requestId === requestId) {
+            clearTimeout(timeout);
+            node.removeEventListener(responseEvent, onResponse);
+            resolve(data);
+          }
+        } catch {
+        }
+      };
+      node.addEventListener(responseEvent, onResponse);
+      node.dataset.karaokePitchRequest = JSON.stringify({ requestId, semitones });
+      node.dispatchEvent(new Event(`karaoke-pitch-request-${channel}`));
+    });
+  }
+  async function inspectPitchStatus(node, channel, session, loadGeneration) {
+    const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    return new Promise((resolve, reject) => {
+      const responseEvent = `karaoke-pitch-response-${channel}`;
+      const timeout = setTimeout(() => {
+        node.removeEventListener(responseEvent, onResponse);
+        reject(new Error("pitch inspect timed out"));
+      }, 3e3);
+      const onResponse = () => {
+        try {
+          const data = JSON.parse(node.dataset.karaokePitchResponse ?? "null");
+          if (data && data.requestId === requestId) {
+            clearTimeout(timeout);
+            node.removeEventListener(responseEvent, onResponse);
+            resolve({
+              ...data,
+              loadGeneration,
+              videoId: session?.videoId ?? "",
+              itemId: session?.itemId ?? "",
+              commandId: session?.commandId ?? ""
+            });
+          }
+        } catch {
+        }
+      };
+      node.addEventListener(responseEvent, onResponse);
+      node.dataset.karaokePitchRequest = JSON.stringify({ requestId });
+      node.dispatchEvent(new Event(`karaoke-pitch-inspect-${channel}`));
+    });
   }
   if (typeof browser !== "undefined") installYouTubeContentScript();
 })();

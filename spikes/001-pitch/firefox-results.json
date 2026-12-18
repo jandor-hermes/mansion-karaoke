@@ -1,0 +1,719 @@
+{
+  "mode": "isolated headless Firefox; autoplay allowed; physical output muted by test preference",
+  "notValidated": [
+    "listening quality",
+    "physical output AV latency",
+    "lyric synchronization",
+    "real advertisements",
+    "long-run drift"
+  ],
+  "videoId": "aqz-KE-bpKQ",
+  "preset": "quality",
+  "testInstrumentation": "temporary XPI-only MAIN-world analyser taps and optional config override; not shipped",
+  "steps": [
+    {
+      "name": "baseline",
+      "data": {
+        "before": {
+          "title": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film - YouTube",
+          "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+          "video": {
+            "error": null,
+            "paused": false,
+            "rate": 1,
+            "readyState": 4,
+            "time": 10.633145
+          }
+        },
+        "after": {
+          "title": "Big Buck Bunny 60fps 4K - Official Blender Foundation Short Film - YouTube",
+          "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+          "video": {
+            "error": null,
+            "paused": false,
+            "rate": 1,
+            "readyState": 4,
+            "time": 12.721916
+          }
+        }
+      }
+    },
+    {
+      "name": "defaultOff",
+      "data": {
+        "status": null
+      }
+    },
+    {
+      "name": "enabled",
+      "data": {
+        "status": {
+          "requestId": "mxtls989-w4cz9muccyg",
+          "contextState": "closed",
+          "sampleRate": null,
+          "status": "bypassed",
+          "semitones": 0,
+          "requestedSemitones": 0,
+          "processorLatencyMs": null,
+          "loadGeneration": 0,
+          "videoId": "",
+          "itemId": "",
+          "commandId": ""
+        },
+        "message": "Pitch enabled on tab 1."
+      }
+    },
+    {
+      "name": "lazy audio graph",
+      "data": {
+        "contextCreated": false,
+        "status": {
+          "contextState": "closed",
+          "processorLatencyMs": null,
+          "requestedSemitones": 0,
+          "sampleRate": null,
+          "semitones": 0,
+          "status": "bypassed"
+        }
+      }
+    },
+    {
+      "name": "pitch -6",
+      "data": {
+        "requestId": "mxtls9rk-df3kc8r0d",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -6,
+        "requestedSemitones": -6,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -6",
+      "data": {
+        "context": "running",
+        "contextTime": 0.952,
+        "inputRms": 0.10637870166002956,
+        "outputRms": 0.08635837672820691,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -6",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 14.527499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 15.327499
+        }
+      }
+    },
+    {
+      "name": "pitch -5",
+      "data": {
+        "requestId": "mxtlsb4y-bkvmxlxjwf9",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -5,
+        "requestedSemitones": -5,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -5",
+      "data": {
+        "context": "running",
+        "contextTime": 2.1466666666666665,
+        "inputRms": 0.0981995981972647,
+        "outputRms": 0.11331945772855365,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -5",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 15.722166
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 16.490166
+        }
+      }
+    },
+    {
+      "name": "pitch -4",
+      "data": {
+        "requestId": "mxtlsc29-wuc9pmnjfyk",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -4,
+        "requestedSemitones": -4,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -4",
+      "data": {
+        "context": "running",
+        "contextTime": 3.3413333333333335,
+        "inputRms": 0.0927664362699986,
+        "outputRms": 0.12250919682369286,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -4",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 16.927499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 17.684833
+        }
+      }
+    },
+    {
+      "name": "pitch -3",
+      "data": {
+        "requestId": "mxtlscz6-g9rikx34h37",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -3,
+        "requestedSemitones": -3,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -3",
+      "data": {
+        "context": "running",
+        "contextTime": 4.450666666666667,
+        "inputRms": 0.09419967840626817,
+        "outputRms": 0.08419330054114423,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -3",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 18.047499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 18.804833
+        }
+      }
+    },
+    {
+      "name": "pitch -2",
+      "data": {
+        "requestId": "mxtlsdub-srz4ts6qox",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -2,
+        "requestedSemitones": -2,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -2",
+      "data": {
+        "context": "running",
+        "contextTime": 5.613333333333333,
+        "inputRms": 0.13211327838877598,
+        "outputRms": 0.09310434513479568,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -2",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 19.210166
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 19.935499
+        }
+      }
+    },
+    {
+      "name": "pitch -1",
+      "data": {
+        "requestId": "mxtlseq5-42ycdl0z1tn",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": -1,
+        "requestedSemitones": -1,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal -1",
+      "data": {
+        "context": "running",
+        "contextTime": 6.776,
+        "inputRms": 0.0739052207188345,
+        "outputRms": 0.05830538356414271,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress -1",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 20.372833
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 21.087499
+        }
+      }
+    },
+    {
+      "name": "pitch 1",
+      "data": {
+        "requestId": "mxtlsflp-zu8bp77nsh",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 1,
+        "requestedSemitones": 1,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 1",
+      "data": {
+        "context": "running",
+        "contextTime": 7.928,
+        "inputRms": 0.11245512252137668,
+        "outputRms": 0.08162030523363643,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 1",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 21.535499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 22.292833
+        }
+      }
+    },
+    {
+      "name": "pitch 2",
+      "data": {
+        "requestId": "mxtlsgjm-z6a31kq0rii",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 2,
+        "requestedSemitones": 2,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 2",
+      "data": {
+        "context": "running",
+        "contextTime": 9.154666666666667,
+        "inputRms": 0.06158812014213484,
+        "outputRms": 0.04427940416362564,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 2",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 22.730166
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 23.540833
+        }
+      }
+    },
+    {
+      "name": "pitch 3",
+      "data": {
+        "requestId": "mxtlshhg-9mqrjyv2em8",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 3,
+        "requestedSemitones": 3,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 3",
+      "data": {
+        "context": "running",
+        "contextTime": 10.338666666666668,
+        "inputRms": 0.04527948361980284,
+        "outputRms": 0.04588306802452277,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 3",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 23.935499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 24.692833
+        }
+      }
+    },
+    {
+      "name": "pitch 4",
+      "data": {
+        "requestId": "mxtlsie6-7lrdmf2takj",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 4,
+        "requestedSemitones": 4,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 4",
+      "data": {
+        "context": "running",
+        "contextTime": 11.501333333333331,
+        "inputRms": 0.009470656121372724,
+        "outputRms": 0.2016943712016949,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 4",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 25.098166
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 25.823499
+        }
+      }
+    },
+    {
+      "name": "pitch 5",
+      "data": {
+        "requestId": "mxtlsj96-bvwldijaheh",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 5,
+        "requestedSemitones": 5,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 5",
+      "data": {
+        "context": "running",
+        "contextTime": 12.621333333333334,
+        "inputRms": 0.019315999859442014,
+        "outputRms": 0.03531949352081176,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 5",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 26.218166
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 26.986166
+        }
+      }
+    },
+    {
+      "name": "pitch 6",
+      "data": {
+        "requestId": "mxtlsk69-9a1s3u6g3ho",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 6,
+        "requestedSemitones": 6,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "audio signal 6",
+      "data": {
+        "context": "running",
+        "contextTime": 13.816,
+        "inputRms": 0.009003164798020052,
+        "outputRms": 0.003466770617722841,
+        "sampleRate": 48000
+      }
+    },
+    {
+      "name": "progress 6",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 27.423499
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 28.138166
+        }
+      }
+    },
+    {
+      "name": "pitch 0",
+      "data": {
+        "requestId": "mxtlsl0h-dqivaszm77",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "bypassed",
+        "semitones": 0,
+        "requestedSemitones": 0,
+        "processorLatencyMs": 150
+      }
+    },
+    {
+      "name": "progress 0",
+      "data": {
+        "before": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 28.180833
+        },
+        "after": {
+          "error": null,
+          "paused": false,
+          "rate": 1,
+          "readyState": 4,
+          "time": 28.906166
+        }
+      }
+    },
+    {
+      "name": "paused DSP bypass",
+      "data": {
+        "requestId": "mxtlsm31-dssy77xaz0v",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "bypassed",
+        "semitones": 0,
+        "requestedSemitones": 3,
+        "processorLatencyMs": 150,
+        "loadGeneration": 0,
+        "videoId": "",
+        "itemId": "",
+        "commandId": ""
+      }
+    },
+    {
+      "name": "resumed DSP",
+      "data": {
+        "requestId": "mxtlsmlh-h7hggvsmwjf",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 3,
+        "requestedSemitones": 3,
+        "processorLatencyMs": 150,
+        "loadGeneration": 0,
+        "videoId": "",
+        "itemId": "",
+        "commandId": ""
+      }
+    },
+    {
+      "name": "seek reapplied",
+      "data": {
+        "status": {
+          "requestId": "mxtlsngj-5fvvom959cs",
+          "contextState": "running",
+          "sampleRate": 48000,
+          "status": "applied",
+          "semitones": 3,
+          "requestedSemitones": 3,
+          "processorLatencyMs": 150,
+          "loadGeneration": 0,
+          "videoId": "",
+          "itemId": "",
+          "commandId": ""
+        },
+        "beforeTime": 29.642166,
+        "afterTime": 35.602166
+      }
+    },
+    {
+      "name": "synthetic ad class bypass",
+      "data": {
+        "requestId": "mxtlso4k-fhu1oau8pv",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "ad",
+        "semitones": 0,
+        "requestedSemitones": 3,
+        "processorLatencyMs": 150,
+        "loadGeneration": 0,
+        "videoId": "",
+        "itemId": "",
+        "commandId": ""
+      }
+    },
+    {
+      "name": "synthetic ad class exit",
+      "data": {
+        "requestId": "mxtlsotm-j4v91an597c",
+        "contextState": "running",
+        "sampleRate": 48000,
+        "status": "applied",
+        "semitones": 3,
+        "requestedSemitones": 3,
+        "processorLatencyMs": 150,
+        "loadGeneration": 0,
+        "videoId": "",
+        "itemId": "",
+        "commandId": ""
+      }
+    },
+    {
+      "name": "reset",
+      "data": {
+        "status": {
+          "requestId": "mxtlsp61-qa96dqsfbrk",
+          "contextState": "running",
+          "sampleRate": 48000,
+          "status": "bypassed",
+          "semitones": 0,
+          "requestedSemitones": 0,
+          "processorLatencyMs": 150
+        }
+      }
+    },
+    {
+      "name": "disable",
+      "data": {
+        "status": {
+          "requestId": "mxtlsp61-qa96dqsfbrk",
+          "contextState": "running",
+          "sampleRate": 48000,
+          "status": "bypassed",
+          "semitones": 0,
+          "requestedSemitones": 0,
+          "processorLatencyMs": 150
+        }
+      }
+    }
+  ],
+  "browserVersion": "162.0.1",
+  "addonInstalled": "local-karaoke-player@localhost",
+  "smokePassed": true
+}

@@ -16,6 +16,11 @@ const referenced = [
   'display.html',
   'display.js',
   'popup.js',
+  'debug.html',
+  'pitch-debug.js',
+  'signalsmith-processor.js',
+  'signalsmith-processor.LICENSE.txt',
+  'signalsmith-processor.NOTICE.txt',
 ];
 assert.ok(referenced.length > 0, 'manifest must reference generated assets');
 assert.ok(manifest.options_ui?.page, 'manifest must reference the options page');

@@ -1,4 +1,6 @@
 import { parseLoadVideoCommand, type LoadVideoCommand, type LoadVideoResult, YOUTUBE_VIDEO_ID } from './load-video';
+import { PitchEngine } from './pitch/pitch-engine';
+import { clampSemitones, type PitchEngineStatus } from './pitch/pitch-messages';
 
 export type YouTubePageAdapter = {
     dispatchNavigate(videoId: string, position: number): boolean;
@@ -117,4 +119,115 @@ function installPageBridge(): void {
     });
 }
 
-if (typeof document !== 'undefined') installPageBridge();
+// --- Pitch POC: MAIN-world singleton engine ---
+const _pitchScript = typeof document !== 'undefined' ? (document.currentScript as HTMLScriptElement | null) : null;
+const _pitchBaseUrl = _pitchScript?.src ? _pitchScript.src.substring(0, _pitchScript.src.lastIndexOf('/') + 1) : '';
+const _pitchChannel = _pitchScript?.dataset.karaokeChannel ?? '';
+const _pitchNodeId = _pitchScript?.dataset.karaokeNode ?? '';
+
+function serializeEngineStatus(s: PitchEngineStatus, requestId?: string): Record<string, unknown> {
+    return {
+        requestId: requestId ?? null,
+        contextState: s.contextState,
+        sampleRate: s.sampleRate,
+        status: s.status,
+        semitones: s.semitones,
+        requestedSemitones: s.requestedSemitones,
+        processorLatencyMs: s.processorLatencyMs,
+    };
+}
+
+function installPitchEngine(): void {
+    if (!_pitchBaseUrl || !_pitchChannel || !_pitchNodeId) return;
+    const processorUrl = `${_pitchBaseUrl}signalsmith-processor.js`;
+    const node = document.getElementById(_pitchNodeId);
+    if (!node) return;
+
+    // Verify extension-origin URL
+    if (!/^(moz-extension|chrome-extension|safari-web-extension):\/\//i.test(processorUrl)) {
+        return;
+    }
+
+    const engine = PitchEngine.getOrCreate({ processorUrl, debug: false });
+
+    // Watch for ad class changes
+    const playerEl = () => document.getElementById('movie_player');
+    const checkAd = () => {
+        const el = playerEl();
+        const showing = el?.classList.contains('ad-showing') || el?.classList.contains('ad-interrupting') || false;
+        engine.setAdShowing(showing);
+    };
+    const adObserver = new MutationObserver(checkAd);
+    const startAdWatch = () => {
+        const el = playerEl();
+        if (el) adObserver.observe(el, { attributes: true, attributeFilter: ['class'] });
+    };
+    startAdWatch();
+    const domObserver = new MutationObserver(() => { startAdWatch(); checkAd(); });
+    domObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+    // Capture video element when it appears
+    const videoEl = () => document.querySelector('video') as HTMLVideoElement | null;
+    const captureCurrentVideo = () => {
+        const el = videoEl();
+        if (el && el !== engine.capturedElement) {
+            engine.captureElement(el);
+        }
+    };
+    captureCurrentVideo();
+    const videoObserver = new MutationObserver(() => captureCurrentVideo());
+    videoObserver.observe(document.documentElement, { childList: true, subtree: true });
+
+    // Media discontinuities are observed in the page realm too. Merely toggling
+    // active:false/true does not clear Signalsmith's buffered audio. Hold bypass
+    // until playing/seeked, then reset DSP state before reconnecting the wet path.
+    const mediaLifecycle = (event: Event) => {
+        const element = videoEl();
+        if (!element || event.target !== element || !engine.getStatus().requestedSemitones) return;
+        if (event.type === 'ended') { engine.releaseElement(); return; }
+        const reapply = (event.type === 'playing' || event.type === 'seeked') && !element.paused && !element.seeking;
+        void engine.discontinuity(reapply);
+    };
+    const mediaEvents = ['pause', 'playing', 'seeking', 'seeked', 'emptied', 'loadstart', 'ended'];
+    for (const type of mediaEvents) document.addEventListener(type, mediaLifecycle, true);
+
+    const cleanupKey = Symbol.for('@vkara/pitch-bridge-cleanup');
+    const registry = globalThis as unknown as Record<symbol, (() => void) | undefined>;
+    registry[cleanupKey]?.();
+    registry[cleanupKey] = () => {
+        adObserver.disconnect(); domObserver.disconnect(); videoObserver.disconnect();
+        for (const type of mediaEvents) document.removeEventListener(type, mediaLifecycle, true);
+        engine.releaseElement();
+    };
+
+    // Listen for pitch requests from content script — echo requestId in response
+    node.addEventListener(`karaoke-pitch-request-${_pitchChannel}`, () => {
+        void (async () => {
+            try {
+                const envelope = JSON.parse(node.dataset.karaokePitchRequest ?? 'null') as { requestId?: unknown; semitones?: unknown } | null;
+                if (!envelope || typeof envelope.semitones !== 'number') return;
+                // Capture if not yet captured
+                captureCurrentVideo();
+                await engine.setPitch(clampSemitones(envelope.semitones));
+                node.dataset.karaokePitchResponse = JSON.stringify(
+                    serializeEngineStatus(engine.getStatus(), envelope.requestId as string | undefined)
+                );
+                node.dispatchEvent(new Event(`karaoke-pitch-response-${_pitchChannel}`));
+            } catch { /* malformed */ }
+        })();
+    });
+
+    // Read-only status query with requestId echo
+    node.addEventListener(`karaoke-pitch-inspect-${_pitchChannel}`, () => {
+        const envelope = JSON.parse(node.dataset.karaokePitchRequest ?? 'null') as { requestId?: unknown } | null;
+        node.dataset.karaokePitchResponse = JSON.stringify(
+            serializeEngineStatus(engine.getStatus(), (envelope?.requestId as string) ?? undefined)
+        );
+        node.dispatchEvent(new Event(`karaoke-pitch-response-${_pitchChannel}`));
+    });
+}
+
+if (typeof document !== 'undefined') {
+    installPageBridge();
+    installPitchEngine();
+}

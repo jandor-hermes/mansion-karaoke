@@ -1,0 +1,757 @@
+{
+  "artifact": {
+    "name": "signalsmith-stretch",
+    "version": "1.3.2",
+    "file": "/Users/hermes/Projects/karaoke/karaoke-app/players/firefox-extension/vendor/signalsmith-stretch-1.3.2.mjs",
+    "sha256": "97530b11d5bc01015af4cde40d6aa55ff10c40aa1294ca4c8c5762027d517a46",
+    "expectedSha256": "97530b11d5bc01015af4cde40d6aa55ff10c40aa1294ca4c8c5762027d517a46",
+    "match": true
+  },
+  "timestamp": "2026-12-18T22:46:43.318Z",
+  "sampleRate": 48000,
+  "blockSize": 128,
+  "channels": 2,
+  "note": "All signals are SYNTHETIC. No real browser/quality/AV sync. This supersedes earlier raw-WASM wrapper output — the 30ms raw latency reported there is NOT the Firefox AudioWorklet round-trip delay. See latency.workletReportedMs for the processor-reported value.",
+  "pitchEstimatorValidation": {
+    "passed": 10,
+    "total": 10,
+    "allPassed": true,
+    "failures": []
+  },
+  "latency": {
+    "default preset (quality)": {
+      "workletReportedMs": 120,
+      "rawInputLatencySamples": 2880,
+      "rawOutputLatencySamples": 2880,
+      "rawInputLatencyMs": 60,
+      "rawOutputLatencyMs": 60
+    },
+    "cheaper preset": {
+      "workletReportedMs": 140,
+      "rawInputLatencySamples": 2400,
+      "rawOutputLatencySamples": 4320,
+      "rawInputLatencyMs": 50,
+      "rawOutputLatencyMs": 90
+    },
+    "lowlatency 30ms block": {
+      "workletReportedMs": 30,
+      "rawInputLatencySamples": 720,
+      "rawOutputLatencySamples": 720,
+      "rawInputLatencyMs": 15,
+      "rawOutputLatencyMs": 15
+    },
+    "lowlatency 30ms + splitComputation": {
+      "workletReportedMs": 37.5,
+      "rawInputLatencySamples": 720,
+      "rawOutputLatencySamples": 1080,
+      "rawInputLatencyMs": 15,
+      "rawOutputLatencyMs": 22.5
+    },
+    "quality 200ms block": {
+      "workletReportedMs": 200,
+      "rawInputLatencySamples": 4800,
+      "rawOutputLatencySamples": 4800,
+      "rawInputLatencyMs": 100,
+      "rawOutputLatencyMs": 100
+    },
+    "extension quality 120ms + splitComputation": {
+      "workletReportedMs": 150,
+      "rawInputLatencySamples": 2880,
+      "rawOutputLatencySamples": 4320,
+      "rawInputLatencyMs": 60,
+      "rawOutputLatencyMs": 90
+    },
+    "balanced 60ms + splitComputation": {
+      "workletReportedMs": 75,
+      "rawInputLatencySamples": 1440,
+      "rawOutputLatencySamples": 2160,
+      "rawInputLatencyMs": 30,
+      "rawOutputLatencyMs": 45
+    },
+    "default preset — envelope arrival": {
+      "firstActiveBlock": 45,
+      "delayBlocks": 45,
+      "delayMs": 120
+    },
+    "lowlatency 30ms — envelope arrival": {
+      "firstActiveBlock": 11,
+      "delayBlocks": 11,
+      "delayMs": 29.333
+    },
+    "lowlatency 30ms+split — envelope arrival": {
+      "firstActiveBlock": 14,
+      "delayBlocks": 14,
+      "delayMs": 37.333
+    }
+  },
+  "pitchShift": {
+    "tones": {
+      "130.81Hz": {
+        "st-6": {
+          "inHz": 130.81,
+          "st": -6,
+          "expHz": 92.497,
+          "estHz": 92.426,
+          "errCents": -1.32,
+          "rms": 0.65968,
+          "outLen": 48000
+        },
+        "st-5": {
+          "inHz": 130.81,
+          "st": -5,
+          "expHz": 97.997,
+          "estHz": 99.058,
+          "errCents": 18.65,
+          "rms": 0.694437,
+          "outLen": 48000
+        },
+        "st-4": {
+          "inHz": 130.81,
+          "st": -4,
+          "expHz": 103.824,
+          "estHz": 104.894,
+          "errCents": 17.74,
+          "rms": 0.687717,
+          "outLen": 48000
+        },
+        "st-3": {
+          "inHz": 130.81,
+          "st": -3,
+          "expHz": 109.998,
+          "estHz": 110.454,
+          "errCents": 7.17,
+          "rms": 0.692259,
+          "outLen": 48000
+        },
+        "st-2": {
+          "inHz": 130.81,
+          "st": -2,
+          "expHz": 116.538,
+          "estHz": 116.594,
+          "errCents": 0.83,
+          "rms": 0.698058,
+          "outLen": 48000
+        },
+        "st-1": {
+          "inHz": 130.81,
+          "st": -1,
+          "expHz": 123.468,
+          "estHz": 123.283,
+          "errCents": -2.59,
+          "rms": 0.703808,
+          "outLen": 48000
+        },
+        "st+0": {
+          "inHz": 130.81,
+          "st": 0,
+          "expHz": 130.81,
+          "estHz": 130.503,
+          "errCents": -4.07,
+          "rms": 0.704546,
+          "outLen": 48000
+        },
+        "st+1": {
+          "inHz": 130.81,
+          "st": 1,
+          "expHz": 138.588,
+          "estHz": 138.945,
+          "errCents": 4.45,
+          "rms": 0.705203,
+          "outLen": 48000
+        },
+        "st+2": {
+          "inHz": 130.81,
+          "st": 2,
+          "expHz": 146.829,
+          "estHz": 146.784,
+          "errCents": -0.53,
+          "rms": 0.703436,
+          "outLen": 48000
+        },
+        "st+3": {
+          "inHz": 130.81,
+          "st": 3,
+          "expHz": 155.56,
+          "estHz": 155.97,
+          "errCents": 4.55,
+          "rms": 0.696532,
+          "outLen": 48000
+        },
+        "st+4": {
+          "inHz": 130.81,
+          "st": 4,
+          "expHz": 164.81,
+          "estHz": 165.33,
+          "errCents": 5.45,
+          "rms": 0.687652,
+          "outLen": 48000
+        },
+        "st+5": {
+          "inHz": 130.81,
+          "st": 5,
+          "expHz": 174.61,
+          "estHz": 176.078,
+          "errCents": 14.49,
+          "rms": 0.685209,
+          "outLen": 48000
+        },
+        "st+6": {
+          "inHz": 130.81,
+          "st": 6,
+          "expHz": 184.993,
+          "estHz": 185.767,
+          "errCents": 7.22,
+          "rms": 0.701984,
+          "outLen": 48000
+        }
+      },
+      "261.63Hz": {
+        "st-6": {
+          "inHz": 261.63,
+          "st": -6,
+          "expHz": 185,
+          "estHz": 185.06,
+          "errCents": 0.56,
+          "rms": 0.693519,
+          "outLen": 48000
+        },
+        "st-5": {
+          "inHz": 261.63,
+          "st": -5,
+          "expHz": 196.001,
+          "estHz": 197.535,
+          "errCents": 13.5,
+          "rms": 0.686691,
+          "outLen": 48000
+        },
+        "st-4": {
+          "inHz": 261.63,
+          "st": -4,
+          "expHz": 207.656,
+          "estHz": 207.282,
+          "errCents": -3.12,
+          "rms": 0.698374,
+          "outLen": 48000
+        },
+        "st-3": {
+          "inHz": 261.63,
+          "st": -3,
+          "expHz": 220.004,
+          "estHz": 221.561,
+          "errCents": 12.21,
+          "rms": 0.687282,
+          "outLen": 48000
+        },
+        "st-2": {
+          "inHz": 261.63,
+          "st": -2,
+          "expHz": 233.086,
+          "estHz": 233.788,
+          "errCents": 5.21,
+          "rms": 0.687878,
+          "outLen": 48000
+        },
+        "st-1": {
+          "inHz": 261.63,
+          "st": -1,
+          "expHz": 246.946,
+          "estHz": 246.701,
+          "errCents": -1.72,
+          "rms": 0.697532,
+          "outLen": 48000
+        },
+        "st+0": {
+          "inHz": 261.63,
+          "st": 0,
+          "expHz": 261.63,
+          "estHz": 261.929,
+          "errCents": 1.98,
+          "rms": 0.70146,
+          "outLen": 48000
+        },
+        "st+1": {
+          "inHz": 261.63,
+          "st": 1,
+          "expHz": 277.187,
+          "estHz": 276.933,
+          "errCents": -1.59,
+          "rms": 0.700955,
+          "outLen": 48000
+        },
+        "st+2": {
+          "inHz": 261.63,
+          "st": 2,
+          "expHz": 293.67,
+          "estHz": 293.486,
+          "errCents": -1.08,
+          "rms": 0.697857,
+          "outLen": 48000
+        },
+        "st+3": {
+          "inHz": 261.63,
+          "st": 3,
+          "expHz": 311.132,
+          "estHz": 311.442,
+          "errCents": 1.72,
+          "rms": 0.68598,
+          "outLen": 48000
+        },
+        "st+4": {
+          "inHz": 261.63,
+          "st": 4,
+          "expHz": 329.633,
+          "estHz": 330.827,
+          "errCents": 6.26,
+          "rms": 0.684965,
+          "outLen": 48000
+        },
+        "st+5": {
+          "inHz": 261.63,
+          "st": 5,
+          "expHz": 349.234,
+          "estHz": 349.696,
+          "errCents": 2.29,
+          "rms": 0.69109,
+          "outLen": 48000
+        },
+        "st+6": {
+          "inHz": 261.63,
+          "st": 6,
+          "expHz": 370.001,
+          "estHz": 370.424,
+          "errCents": 1.98,
+          "rms": 0.693591,
+          "outLen": 48000
+        }
+      },
+      "440Hz": {
+        "st-6": {
+          "inHz": 440,
+          "st": -6,
+          "expHz": 311.127,
+          "estHz": 311.827,
+          "errCents": 3.89,
+          "rms": 0.686671,
+          "outLen": 48000
+        },
+        "st-5": {
+          "inHz": 440,
+          "st": -5,
+          "expHz": 329.628,
+          "estHz": 330.063,
+          "errCents": 2.29,
+          "rms": 0.696602,
+          "outLen": 48000
+        },
+        "st-4": {
+          "inHz": 440,
+          "st": -4,
+          "expHz": 349.228,
+          "estHz": 350.071,
+          "errCents": 4.17,
+          "rms": 0.687231,
+          "outLen": 48000
+        },
+        "st-3": {
+          "inHz": 440,
+          "st": -3,
+          "expHz": 369.994,
+          "estHz": 369.7,
+          "errCents": -1.38,
+          "rms": 0.699133,
+          "outLen": 48000
+        },
+        "st-2": {
+          "inHz": 440,
+          "st": -2,
+          "expHz": 391.995,
+          "estHz": 392.737,
+          "errCents": 3.27,
+          "rms": 0.693961,
+          "outLen": 48000
+        },
+        "st-1": {
+          "inHz": 440,
+          "st": -1,
+          "expHz": 415.305,
+          "estHz": 416.134,
+          "errCents": 3.45,
+          "rms": 0.69268,
+          "outLen": 48000
+        },
+        "st+0": {
+          "inHz": 440,
+          "st": 0,
+          "expHz": 440,
+          "estHz": 439.867,
+          "errCents": -0.52,
+          "rms": 0.700408,
+          "outLen": 48000
+        },
+        "st+1": {
+          "inHz": 440,
+          "st": 1,
+          "expHz": 466.164,
+          "estHz": 466.978,
+          "errCents": 3.02,
+          "rms": 0.685392,
+          "outLen": 48000
+        },
+        "st+2": {
+          "inHz": 440,
+          "st": 2,
+          "expHz": 493.883,
+          "estHz": 494.214,
+          "errCents": 1.16,
+          "rms": 0.694581,
+          "outLen": 48000
+        },
+        "st+3": {
+          "inHz": 440,
+          "st": 3,
+          "expHz": 523.251,
+          "estHz": 524.707,
+          "errCents": 4.81,
+          "rms": 0.681881,
+          "outLen": 48000
+        },
+        "st+4": {
+          "inHz": 440,
+          "st": 4,
+          "expHz": 554.365,
+          "estHz": 555.936,
+          "errCents": 4.9,
+          "rms": 0.680495,
+          "outLen": 48000
+        },
+        "st+5": {
+          "inHz": 440,
+          "st": 5,
+          "expHz": 587.33,
+          "estHz": 587.837,
+          "errCents": 1.5,
+          "rms": 0.691596,
+          "outLen": 48000
+        },
+        "st+6": {
+          "inHz": 440,
+          "st": 6,
+          "expHz": 622.254,
+          "estHz": 622.453,
+          "errCents": 0.55,
+          "rms": 0.685635,
+          "outLen": 48000
+        }
+      },
+      "880Hz": {
+        "st-6": {
+          "inHz": 880,
+          "st": -6,
+          "expHz": 622.254,
+          "estHz": 621.946,
+          "errCents": -0.86,
+          "rms": 0.703991,
+          "outLen": 48000
+        },
+        "st-5": {
+          "inHz": 880,
+          "st": -5,
+          "expHz": 659.255,
+          "estHz": 660.722,
+          "errCents": 3.85,
+          "rms": 0.690663,
+          "outLen": 48000
+        },
+        "st-4": {
+          "inHz": 880,
+          "st": -4,
+          "expHz": 698.456,
+          "estHz": 699.322,
+          "errCents": 2.14,
+          "rms": 0.690123,
+          "outLen": 48000
+        },
+        "st-3": {
+          "inHz": 880,
+          "st": -3,
+          "expHz": 739.989,
+          "estHz": 739.583,
+          "errCents": -0.95,
+          "rms": 0.69868,
+          "outLen": 48000
+        },
+        "st-2": {
+          "inHz": 880,
+          "st": -2,
+          "expHz": 783.991,
+          "estHz": 785.21,
+          "errCents": 2.69,
+          "rms": 0.687736,
+          "outLen": 48000
+        },
+        "st-1": {
+          "inHz": 880,
+          "st": -1,
+          "expHz": 830.609,
+          "estHz": 831.923,
+          "errCents": 2.74,
+          "rms": 0.685487,
+          "outLen": 48000
+        },
+        "st+0": {
+          "inHz": 880,
+          "st": 0,
+          "expHz": 880,
+          "estHz": 879.756,
+          "errCents": -0.48,
+          "rms": 0.700593,
+          "outLen": 48000
+        },
+        "st+1": {
+          "inHz": 880,
+          "st": 1,
+          "expHz": 932.328,
+          "estHz": 933.287,
+          "errCents": 1.78,
+          "rms": 0.686129,
+          "outLen": 48000
+        },
+        "st+2": {
+          "inHz": 880,
+          "st": 2,
+          "expHz": 987.767,
+          "estHz": 989.099,
+          "errCents": 2.33,
+          "rms": 0.689981,
+          "outLen": 48000
+        },
+        "st+3": {
+          "inHz": 880,
+          "st": 3,
+          "expHz": 1046.502,
+          "estHz": 1047.245,
+          "errCents": 1.23,
+          "rms": 0.68625,
+          "outLen": 48000
+        },
+        "st+4": {
+          "inHz": 880,
+          "st": 4,
+          "expHz": 1108.731,
+          "estHz": 1108.75,
+          "errCents": 0.03,
+          "rms": 0.687181,
+          "outLen": 48000
+        },
+        "st+5": {
+          "inHz": 880,
+          "st": 5,
+          "expHz": 1174.659,
+          "estHz": 1176.21,
+          "errCents": 2.28,
+          "rms": 0.685363,
+          "outLen": 48000
+        },
+        "st+6": {
+          "inHz": 880,
+          "st": 6,
+          "expHz": 1244.508,
+          "estHz": 1246.083,
+          "errCents": 2.19,
+          "rms": 0.682629,
+          "outLen": 48000
+        }
+      }
+    }
+  },
+  "chord": {
+    "st-5": {
+      "st": -5,
+      "estHz": 246.863,
+      "rms": 0.373666,
+      "outLen": 48000
+    },
+    "st+0": {
+      "st": 0,
+      "estHz": 392.141,
+      "rms": 0.403905,
+      "outLen": 48000
+    },
+    "st+5": {
+      "st": 5,
+      "estHz": 439.985,
+      "rms": 0.398342,
+      "outLen": 48000
+    },
+    "st+7": {
+      "st": 7,
+      "estHz": 586.979,
+      "rms": 0.398961,
+      "outLen": 48000
+    }
+  },
+  "configComparison": {
+    "default preset (quality)": {
+      "workletLatencyMs": 120,
+      "estHz": 587.838,
+      "expHz": 587.33,
+      "errCents": 1.5,
+      "rms": 0.655134
+    },
+    "cheaper preset": {
+      "workletLatencyMs": 140,
+      "estHz": 589.861,
+      "expHz": 587.33,
+      "errCents": 7.44,
+      "rms": 0.614301
+    },
+    "lowlatency 30ms block": {
+      "workletLatencyMs": 30,
+      "estHz": 592.169,
+      "expHz": 587.33,
+      "errCents": 14.21,
+      "rms": 0.678096
+    },
+    "lowlatency 30ms + splitComputation": {
+      "workletLatencyMs": 37.5,
+      "estHz": 592.169,
+      "expHz": 587.33,
+      "errCents": 14.21,
+      "rms": 0.675465
+    },
+    "quality 200ms block": {
+      "workletLatencyMs": 200,
+      "estHz": 587.432,
+      "expHz": 587.33,
+      "errCents": 0.3,
+      "rms": 0.616828
+    },
+    "extension quality 120ms + splitComputation": {
+      "workletLatencyMs": 150,
+      "estHz": 587.84,
+      "expHz": 587.33,
+      "errCents": 1.51,
+      "rms": 0.643863
+    },
+    "balanced 60ms + splitComputation": {
+      "workletLatencyMs": 75,
+      "estHz": 588.27,
+      "expHz": 587.33,
+      "errCents": 2.77,
+      "rms": 0.662103
+    }
+  },
+  "frameProgression": {
+    "frames": [
+      {
+        "frame": 0,
+        "ms": 0.527,
+        "rms": 0
+      },
+      {
+        "frame": 1,
+        "ms": 0.0045,
+        "rms": 0
+      },
+      {
+        "frame": 2,
+        "ms": 0.0024,
+        "rms": 0
+      },
+      {
+        "frame": 3,
+        "ms": 0.0022,
+        "rms": 0
+      },
+      {
+        "frame": 4,
+        "ms": 0.0026,
+        "rms": 0
+      },
+      {
+        "frame": 5,
+        "ms": 0.0022,
+        "rms": 0
+      },
+      {
+        "frame": 6,
+        "ms": 0.0023,
+        "rms": 0
+      },
+      {
+        "frame": 7,
+        "ms": 0.0022,
+        "rms": 0
+      },
+      {
+        "frame": 8,
+        "ms": 0.0023,
+        "rms": 0
+      },
+      {
+        "frame": 9,
+        "ms": 0.0023,
+        "rms": 0
+      },
+      {
+        "frame": 10,
+        "ms": 0.0021,
+        "rms": 0
+      },
+      {
+        "frame": 11,
+        "ms": 0.3976,
+        "rms": 0
+      },
+      {
+        "frame": 12,
+        "ms": 0.0083,
+        "rms": 0
+      },
+      {
+        "frame": 13,
+        "ms": 0.005,
+        "rms": 0
+      },
+      {
+        "frame": 14,
+        "ms": 0.0047,
+        "rms": 0
+      },
+      {
+        "frame": 15,
+        "ms": 0.0047,
+        "rms": 0
+      },
+      {
+        "frame": 16,
+        "ms": 0.0047,
+        "rms": 0
+      },
+      {
+        "frame": 17,
+        "ms": 0.0045,
+        "rms": 0
+      },
+      {
+        "frame": 18,
+        "ms": 0.0045,
+        "rms": 0
+      },
+      {
+        "frame": 19,
+        "ms": 0.0051,
+        "rms": 0
+      }
+    ],
+    "block": 128,
+    "avgMs": 0.0496,
+    "maxMs": 0.527,
+    "minMs": 0.0021
+  },
+  "discontinuity": {
+    "strategy": "configure explicit blockMs invokes upstream WASM _reset",
+    "peakAfterReset": 0,
+    "passed": true
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "method": "in-graph cross-correlation of source vs processed analyser taps in real Firefox; added AV offset = audio-path delay since video is not delayed",
+  "notValidated": [
+    "listening quality",
+    "device/speaker output latency",
+    "Bluetooth behaviour",
+    "long-run drift"
+  ],
+  "videoId": "aqz-KE-bpKQ",
+  "settings": [
+    3,
+    -3,
+    0
+  ],
+  "measurements": [
+    {
+      "semitones": 3,
+      "delaySamples": 0,
+      "delayMs": 0,
+      "peakQuality": 1,
+      "sampleRate": 48000,
+      "frames": 1,
+      "fftSize": 16384,
+      "status": "applied",
+      "reportedLatencyMs": 38
+    },
+    {
+      "semitones": -3,
+      "delaySamples": 117,
+      "delayMs": 2.44,
+      "peakQuality": 1,
+      "sampleRate": 48000,
+      "frames": 1,
+      "fftSize": 16384,
+      "status": "applied",
+      "reportedLatencyMs": 38
+    },
+    {
+      "semitones": 0,
+      "error": "flat envelope; volume steps not visible at taps",
+      "inVar": 46.038539854305434,
+      "outVar": 0
+    }
+  ],
+  "addonInstalled": "local-karaoke-player@localhost",
+  "measurementsOk": false
+}

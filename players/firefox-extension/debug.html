@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Pitch POC — Debug</title>
+  <style>
+    :root{color-scheme:dark;font:14px/1.5 system-ui,sans-serif}
+    *{box-sizing:border-box}
+    body{width:520px;margin:0;padding:16px;color:#f0f0f5;background:#121214}
+    h1{font-size:18px;margin:0 0 4px;color:#c4b5fd}
+    h2{font-size:14px;margin:16px 0 8px;color:#a78bfa}
+    p{margin:0 0 12px;color:#a1a1aa;font-size:13px}
+    .control-row{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap;align-items:center}
+    button{padding:6px 12px;border:1px solid #52525b;border-radius:6px;background:#27272a;color:#fff;font:inherit;cursor:pointer}
+    button:hover{background:#3f3f46}
+    button.primary{border-color:#7c4dff;background:#7c4dff}
+    button.primary:hover{background:#6c3cff}
+    button.danger{border-color:#ef4444;background:#ef4444}
+    button.success{border-color:#22c55e;background:#22c55e;color:#000}
+    button.success:hover{background:#16a34a}
+    input[type=number]{width:70px;padding:6px 8px;border:1px solid #52525b;border-radius:6px;background:#1a1a1e;color:#fff;font:inherit;text-align:center}
+    select{padding:6px 8px;border:1px solid #52525b;border-radius:6px;background:#1a1a1e;color:#fff;font:inherit;min-width:180px}
+    pre{background:#18181b;border:1px solid #27272a;border-radius:6px;padding:10px;font:12px/1.4 'SF Mono','Fira Code',monospace;overflow:auto;max-height:360px;color:#d4d4d8;white-space:pre-wrap;word-break:break-all}
+    #debug-status{min-height:20px;margin:8px 0;color:#a3e635;font-size:12px}
+    #debug-status[data-error=true]{color:#f87171}
+    .note{font-size:11px;color:#71717a;margin-top:6px}
+    .badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;background:#27272a;color:#a1a1aa;margin:0 2px}
+    .limits{margin:6px 0;color:#71717a;font-size:11px}
+    .pitch-enabled{color:#22c55e;font-weight:700}
+    .pitch-disabled{color:#ef4444}
+  </style>
+</head>
+<body>
+  <h1>🎵 Pitch POC Debug</h1>
+  <p>Phase 1 extension-only test. Experimental low-latency profile (~38 ms processor delay); sound quality and lyric sync are not yet accepted. Off until explicitly enabled.</p>
+
+  <h2>Target Tab</h2>
+  <div class="control-row">
+    <select id="tab-select"><option value="">— Select YouTube tab —</option></select>
+    <button id="enable-btn" class="success">Enable Pitch</button>
+    <button id="disable-btn" class="danger">Disable</button>
+    <span id="pitch-state" class="pitch-disabled">disabled</span>
+  </div>
+
+  <h2>Pitch Controls</h2>
+  <div class="control-row">
+    <button data-step="-1">-1</button>
+    <button data-step="-3">-3</button>
+    <input type="number" id="semitones" min="-6" max="6" value="0" step="1">
+    <button data-step="1">+1</button>
+    <button data-step="3">+3</button>
+  </div>
+  <div class="limits">Range: <span class="badge">-6</span> to <span class="badge">+6</span> semitones</div>
+  <div class="control-row">
+    <button id="apply-btn" class="primary">Apply</button>
+    <button id="reset-btn" class="danger">Reset (0)</button>
+    <button id="refresh-btn">Refresh Status</button>
+  </div>
+
+  <div id="debug-status">Open a YouTube watch page, select it, then click Enable Pitch.</div>
+
+  <h2>Engine Status (JSON)</h2>
+  <pre id="pitch-status">Waiting for engine…</pre>
+
+  <h2>Selenium Harness Selectors</h2>
+  <p class="note">
+    <strong>Control buttons:</strong> #enable-btn, #disable-btn, #tab-select, #apply-btn, #reset-btn, #refresh-btn, #semitones.<br>
+    <strong>Status readout:</strong> #pitch-status (JSON), #pitch-state (disabled/enabled text), #debug-status (messages).<br>
+    <strong>Steps:</strong> [data-step="-3"], [data-step="-1"], [data-step="1"], [data-step="3"].<br>
+    <strong>Workflow:</strong> Open YouTube watch page → #tab-select picks it → #enable-btn → type semitones → #apply-btn → read #pitch-status JSON.<br>
+    <strong>Status fields:</strong> contextState, sampleRate, status (bypassed|pending|applied|waiting-for-gesture|ad|error), semitones, requestedSemitones, processorLatencyMs, requestId.
+  </p>
+
+  <script src="pitch-debug.js"></script>
+</body>
+</html>
