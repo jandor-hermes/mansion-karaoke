@@ -79,9 +79,10 @@ describe('guest UI page', () => {
         expect(html).toContain('action-add');
         expect(html).toContain('action-next');
         expect(html).toContain('action-now');
-        expect(html).toContain('play-now-confirm');
-        expect(html).toContain('queue-play-confirm');
-        expect(html).toContain('queue-play-confirm-button');
+        expect(html).not.toContain('play-now-confirm');   // interrupt confirm replaced by direct-apply + undo
+        expect(html).not.toContain('queue-play-confirm');
+        expect(html).toContain('toast-undo');              // undo affordance in the toast
+        expect(html).toContain('showUndoToast');
         expect(html).toContain('/queue/next');
         expect(html).toContain('/queue/play-now');
         expect(html).toContain('/suggest?q=');
@@ -102,10 +103,11 @@ describe('guest UI page', () => {
         expect(html).toContain('aria-live="polite"');
         expect(html).toContain('aria-label="Pause playback"');
         expect(html).toContain('history-list');
-        expect(html).toContain('queue-play');
+        expect(html).toContain('queue-item-play');
         expect(html).toContain('/queue/play');
         expect(html).toContain('clear-queue');
-        expect(html).toContain('clear-queue-confirm');
+        expect(html).toContain('clear-queue-confirm');     // bulk destruction keeps its confirm gate
+        expect(html).toContain('Yes, clear queue');
         expect(html).toContain('/queue/clear');
         expect(html).toContain('localStorage');            // token storage
         expect(html).toContain('party-room');              // room name in header

@@ -678,6 +678,138 @@ describe('guest pitch controls', () => {
     });
 });
 
+describe('guest direct-apply interrupt with undo', () => {
+    const playingStatus = (overrides: Record<string, unknown> = {}) => ({
+        current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim' },
+        queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
+        history: [],
+        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        ...overrides,
+    });
+
+    function bootPlay(fetch: (path: string, init?: any) => Promise<any>) {
+        return boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch,
+            worker: FakeWorker,
+        });
+    }
+
+    // Search, open the result's action sheet, and leave it ready for Play now.
+    async function openResultSheet(page: ReturnType<typeof boot>) {
+        page.nodes.get('karaoke-search')!.value = 'pick';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+        page.nodes.get('results')!.children[0]!.querySelector('.result-main')!.dispatch('click');
+        return page.nodes.get('song-actions')!;
+    }
+
+    it('plays a search result immediately with an undo toast — no confirm dialog', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        // Boot with a search result present: open its sheet, then Play now.
+        const status = playingStatus();
+        const page = bootPlay(async (path, init) => {
+            if (path !== '/status') bodies.push({ path, body: JSON.parse(String(init?.body)) });
+            if (path === '/search') return response(200, { items: [{ id: 'result-vid', title: 'New Pick' }] });
+            return response(200, status);
+        });
+        await settle();
+        const sheet = await openResultSheet(page);
+        expect(sheet.hidden).toBe(false);
+        page.nodes.get('action-now')!.dispatch('click');
+        await settle();
+
+        expect(sheet.hidden).toBe(true);
+        expect(bodies).toContainEqual({ path: '/queue/play-now', body: expect.objectContaining({ videoId: 'result-vid', title: 'New Pick', requestedBy: 'Ada' }) });
+        expect(page.nodes.get('toast')!.textContent).toContain('Now playing');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+    });
+
+    it('plays a queued item immediately with the same {itemId} body and shows undo', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        const page = bootPlay(async (path, init) => {
+            if (path !== '/status') bodies.push({ path, body: JSON.parse(String(init?.body)) });
+            return response(200, playingStatus());
+        });
+        await settle();
+
+        const more = new FakeNode();
+        more.tagName = 'button';
+        more.classList.add('secondary', 'queue-more');
+        more.dataset.itemId = 'q1';
+        page.nodes.get('queue-list')!.dispatch('click', { target: more });
+        page.nodes.get('queue-item-play')!.dispatch('click');
+        await settle();
+
+        expect(bodies).toContainEqual({ path: '/queue/play', body: { itemId: 'q1' } });
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+    });
+
+    it('shows a plain toast without Undo when nothing was playing', async () => {
+        const page = bootPlay(async (path) => {
+            if (path === '/search') return response(200, { items: [{ id: 'result-vid', title: 'New Pick' }] });
+            return response(200, playingStatus({ current: null }));
+        });
+        await settle();
+        await openResultSheet(page);
+
+        page.nodes.get('action-now')!.dispatch('click');
+        await settle();
+
+        expect(page.nodes.get('toast')!.textContent).toBe('Playing now.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
+    });
+
+    it('re-queues the interrupted song at the front via /queue/next on Undo', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        const page = bootPlay(async (path, init) => {
+            if (path !== '/status') bodies.push({ path, body: JSON.parse(String(init?.body)) });
+            if (path === '/search') return response(200, { items: [{ id: 'result-vid', title: 'New Pick' }] });
+            return response(200, playingStatus());
+        });
+        await settle();
+        await openResultSheet(page);
+
+        page.nodes.get('action-now')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+
+        page.nodes.get('toast-undo')!.dispatch('click');
+        await settle();
+
+        const undoCall = bodies.find((entry) => entry.path === '/queue/next');
+        expect(undoCall).toBeDefined();
+        expect(undoCall!.body).toMatchObject({
+            videoId: 'current-vid',
+            title: 'Current Song',
+            channel: 'Now Ch',
+            duration: '2:00',
+            thumbnail: 'http://img/now',
+            requestedBy: 'Ada',
+            itemId: expect.any(String),
+        });
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
+    });
+
+    it('keeps the Clear-queue confirm gate before destroying the queue', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        const page = bootPlay(async (path, init) => {
+            if (path !== '/status') bodies.push({ path, body: JSON.parse(String(init?.body)) });
+            return response(200, playingStatus());
+        });
+        await settle();
+
+        page.nodes.get('clear-queue')!.dispatch('click');
+        const confirm = page.nodes.get('clear-queue-confirm')!;
+        expect(confirm.hidden).toBe(false);
+
+        // Only the confirm button clears; cancel closes without a request.
+        page.nodes.get('clear-queue-cancel')!.dispatch('click');
+        expect(confirm.hidden).toBe(true);
+        expect(bodies).toEqual([]);
+    });
+});
+
 describe('guest profile flow', () => {
     function bootProfile(fetch: (path: string, init?: any) => Promise<any>) {
         return boot({
