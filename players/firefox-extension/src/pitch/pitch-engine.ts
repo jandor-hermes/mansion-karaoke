@@ -22,11 +22,11 @@ import {
 } from './pitch-messages';
 import { StretchNode, type StretchConfig } from './stretch-node';
 
-// Experimental prototype default, NOT a production quality/sync acceptance.
-// Real Firefox reports ~38 ms for this profile; listening and AV checks remain.
+// 60ms blocks: kills most of the 30ms low-latency profile's warble at
+// ~75ms measured worklet delay; final only if the user accepts it vs lyrics.
 const DEFAULT_STRETCH_CONFIG: StretchConfig = {
-  blockMs: 30,
-  intervalMs: 7.5,
+  blockMs: 60,
+  intervalMs: 15,
   splitComputation: true,
 };
 

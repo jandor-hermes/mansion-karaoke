@@ -171,8 +171,8 @@
 
   // src/pitch/pitch-engine.ts
   var DEFAULT_STRETCH_CONFIG = {
-    blockMs: 30,
-    intervalMs: 7.5,
+    blockMs: 60,
+    intervalMs: 15,
     splitComputation: true
   };
   var CONTEXT_RESUME_TIMEOUT_MS = 5e3;

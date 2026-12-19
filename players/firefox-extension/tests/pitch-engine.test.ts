@@ -450,7 +450,7 @@ describe('PitchEngine', () => {
     const engine=PitchEngine.getOrCreate({processorUrl:'moz-extension://abc/processor.js'});
     await engine.captureElement(createFakeMedia('player'));await engine.setPitch(3);
     const calls=lastWorkletNode.port.postMessage.mock.calls.map((c:unknown[])=>c[0] as unknown[]);
-    expect(calls.find((c:unknown[])=>c[1]==='configure')?.[2]).toEqual({blockMs:30,intervalMs:7.5,splitComputation:true});
+    expect(calls.find((c:unknown[])=>c[1]==='configure')?.[2]).toEqual({blockMs:60,intervalMs:15,splitComputation:true});
   });
   it('resets the actual DSP configuration before reactivating after bypass', async () => {
     const engine=PitchEngine.getOrCreate({processorUrl:'moz-extension://abc/processor.js'});

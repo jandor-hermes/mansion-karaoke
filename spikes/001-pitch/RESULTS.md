@@ -98,6 +98,9 @@ The existing negative-path/background tests print expected failures and a connec
 
 ## User listening/lyric-sync acceptance (2026-12-18)
 
+**Update after Phase 2 E2E:** the user ran the real feature end-to-end (phone controls driving the live tab) and reports pitch shifting works but sounds **slightly warbly** at the default low-latency profile (30 ms blocks / 7.5 ms interval / split). This matches the known latency/quality trade-off: tiny FFT blocks shimmer. Candidate fix (not yet applied): raise blockMs to 60–120 ms for quality; 60/15/split measured ~75 ms worklet delay in simulation, 120/30/split measured ~150 ms — both need real-Firefox runs and a listening check before becoming the default. Warble acceptance is the user's call; no default change made yet.
+
+
 The user ran the interactive prototype on a real YouTube tab via the packaged debug controls and accepted both sound quality and lyric synchronization at the default low-latency profile ("it seems okay"). This is a real human acceptance of the shipped code path, distinct from the automated smoke tests: same vendored processor, same MAIN-world engine, real audible output.
 
 Scope of that acceptance: informal, short-duration, one user, one device, the default profile. It does not cover the 150 ms quality profile, long-run drift, real pre/mid-roll ads, Bluetooth output, or party-scale session dynamics. Those remain open below.

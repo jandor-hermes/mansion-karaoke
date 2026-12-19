@@ -22,7 +22,7 @@
             "paused": false,
             "rate": 1,
             "readyState": 4,
-            "time": 10.633145
+            "time": 10.158833
           }
         },
         "after": {
@@ -33,7 +33,7 @@
             "paused": false,
             "rate": 1,
             "readyState": 4,
-            "time": 12.721916
+            "time": 12.208687
           }
         }
       }
@@ -48,7 +48,7 @@
       "name": "enabled",
       "data": {
         "status": {
-          "requestId": "mxtls989-w4cz9muccyg",
+          "requestId": "mxto7o7x-5xmvqvacdqp",
           "contextState": "closed",
           "sampleRate": null,
           "status": "bypassed",
@@ -80,7 +80,7 @@
     {
       "name": "pitch -6",
       "data": {
-        "requestId": "mxtls9rk-df3kc8r0d",
+        "requestId": "mxto7oqc-8yd7eswjfko",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -93,9 +93,9 @@
       "name": "audio signal -6",
       "data": {
         "context": "running",
-        "contextTime": 0.952,
-        "inputRms": 0.10637870166002956,
-        "outputRms": 0.08635837672820691,
+        "contextTime": 0.9333333333333332,
+        "inputRms": 0.0851153166684353,
+        "outputRms": 0.05697132433456676,
         "sampleRate": 48000
       }
     },
@@ -107,21 +107,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 14.527499
+          "time": 13.974061
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 15.327499
+          "time": 14.731395
         }
       }
     },
     {
       "name": "pitch -5",
       "data": {
-        "requestId": "mxtlsb4y-bkvmxlxjwf9",
+        "requestId": "mxto7q3f-8h00x3vguot",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -134,9 +134,9 @@
       "name": "audio signal -5",
       "data": {
         "context": "running",
-        "contextTime": 2.1466666666666665,
-        "inputRms": 0.0981995981972647,
-        "outputRms": 0.11331945772855365,
+        "contextTime": 2.074666666666667,
+        "inputRms": 0.06010587507079967,
+        "outputRms": 0.08216409271462259,
         "sampleRate": 48000
       }
     },
@@ -148,21 +148,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 15.722166
+          "time": 15.136728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 16.490166
+          "time": 15.894061
         }
       }
     },
     {
       "name": "pitch -4",
       "data": {
-        "requestId": "mxtlsc29-wuc9pmnjfyk",
+        "requestId": "mxto7qz3-ygdr96605md",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -175,9 +175,9 @@
       "name": "audio signal -4",
       "data": {
         "context": "running",
-        "contextTime": 3.3413333333333335,
-        "inputRms": 0.0927664362699986,
-        "outputRms": 0.12250919682369286,
+        "contextTime": 3.28,
+        "inputRms": 0.08450353264872261,
+        "outputRms": 0.06024593915454942,
         "sampleRate": 48000
       }
     },
@@ -189,21 +189,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 16.927499
+          "time": 16.331395
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 17.684833
+          "time": 17.099395
         }
       }
     },
     {
       "name": "pitch -3",
       "data": {
-        "requestId": "mxtlscz6-g9rikx34h37",
+        "requestId": "mxto7rwm-7v0k6vps6m5",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -216,9 +216,9 @@
       "name": "audio signal -3",
       "data": {
         "context": "running",
-        "contextTime": 4.450666666666667,
-        "inputRms": 0.09419967840626817,
-        "outputRms": 0.08419330054114423,
+        "contextTime": 4.485333333333333,
+        "inputRms": 0.10639831265950904,
+        "outputRms": 0.060430548303320224,
         "sampleRate": 48000
       }
     },
@@ -230,21 +230,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 18.047499
+          "time": 17.536728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 18.804833
+          "time": 18.304728
         }
       }
     },
     {
       "name": "pitch -2",
       "data": {
-        "requestId": "mxtlsdub-srz4ts6qox",
+        "requestId": "mxto7str-xcyf8nr65jk",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -257,9 +257,9 @@
       "name": "audio signal -2",
       "data": {
         "context": "running",
-        "contextTime": 5.613333333333333,
-        "inputRms": 0.13211327838877598,
-        "outputRms": 0.09310434513479568,
+        "contextTime": 5.68,
+        "inputRms": 0.09637653522695502,
+        "outputRms": 0.13339074364342596,
         "sampleRate": 48000
       }
     },
@@ -271,21 +271,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 19.210166
+          "time": 18.720728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 19.935499
+          "time": 19.478061
         }
       }
     },
     {
       "name": "pitch -1",
       "data": {
-        "requestId": "mxtlseq5-42ycdl0z1tn",
+        "requestId": "mxto7tr5-74zag4uyml7",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -298,9 +298,9 @@
       "name": "audio signal -1",
       "data": {
         "context": "running",
-        "contextTime": 6.776,
-        "inputRms": 0.0739052207188345,
-        "outputRms": 0.05830538356414271,
+        "contextTime": 6.874666666666666,
+        "inputRms": 0.08618343394196609,
+        "outputRms": 0.11660963288763736,
         "sampleRate": 48000
       }
     },
@@ -312,21 +312,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 20.372833
+          "time": 19.915395
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 21.087499
+          "time": 20.683395
         }
       }
     },
     {
       "name": "pitch 1",
       "data": {
-        "requestId": "mxtlsflp-zu8bp77nsh",
+        "requestId": "mxto7unx-25ysb78ugyr",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -339,9 +339,9 @@
       "name": "audio signal 1",
       "data": {
         "context": "running",
-        "contextTime": 7.928,
-        "inputRms": 0.11245512252137668,
-        "outputRms": 0.08162030523363643,
+        "contextTime": 8.048,
+        "inputRms": 0.08748016589899352,
+        "outputRms": 0.10534118238429348,
         "sampleRate": 48000
       }
     },
@@ -353,21 +353,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 21.535499
+          "time": 21.078061
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 22.292833
+          "time": 21.846061
         }
       }
     },
     {
       "name": "pitch 2",
       "data": {
-        "requestId": "mxtlsgjm-z6a31kq0rii",
+        "requestId": "mxto7vl0-x0oqzpjzg3",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -380,9 +380,9 @@
       "name": "audio signal 2",
       "data": {
         "context": "running",
-        "contextTime": 9.154666666666667,
-        "inputRms": 0.06158812014213484,
-        "outputRms": 0.04427940416362564,
+        "contextTime": 9.242666666666668,
+        "inputRms": 0.04179823879415813,
+        "outputRms": 0.04550393955392468,
         "sampleRate": 48000
       }
     },
@@ -394,21 +394,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 22.730166
+          "time": 22.283395
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 23.540833
+          "time": 23.040728
         }
       }
     },
     {
       "name": "pitch 3",
       "data": {
-        "requestId": "mxtlshhg-9mqrjyv2em8",
+        "requestId": "mxto7why-n8vub23i0v",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -421,9 +421,9 @@
       "name": "audio signal 3",
       "data": {
         "context": "running",
-        "contextTime": 10.338666666666668,
-        "inputRms": 0.04527948361980284,
-        "outputRms": 0.04588306802452277,
+        "contextTime": 10.437333333333331,
+        "inputRms": 0.03894170027001699,
+        "outputRms": 0.02483560437863357,
         "sampleRate": 48000
       }
     },
@@ -435,21 +435,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 23.935499
+          "time": 23.488728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 24.692833
+          "time": 24.203395
         }
       }
     },
     {
       "name": "pitch 4",
       "data": {
-        "requestId": "mxtlsie6-7lrdmf2takj",
+        "requestId": "mxto7xe6-giywthgj8",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -462,9 +462,9 @@
       "name": "audio signal 4",
       "data": {
         "context": "running",
-        "contextTime": 11.501333333333331,
-        "inputRms": 0.009470656121372724,
-        "outputRms": 0.2016943712016949,
+        "contextTime": 11.578666666666669,
+        "inputRms": 0.08764526014044571,
+        "outputRms": 0.1026784772589109,
         "sampleRate": 48000
       }
     },
@@ -476,21 +476,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 25.098166
+          "time": 24.608728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 25.823499
+          "time": 25.408728
         }
       }
     },
     {
       "name": "pitch 5",
       "data": {
-        "requestId": "mxtlsj96-bvwldijaheh",
+        "requestId": "mxto7yba-tupdx0p3rkj",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -503,9 +503,9 @@
       "name": "audio signal 5",
       "data": {
         "context": "running",
-        "contextTime": 12.621333333333334,
-        "inputRms": 0.019315999859442014,
-        "outputRms": 0.03531949352081176,
+        "contextTime": 12.794666666666666,
+        "inputRms": 0.022119100699357172,
+        "outputRms": 0.015398229735619422,
         "sampleRate": 48000
       }
     },
@@ -517,21 +517,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 26.218166
+          "time": 25.814061
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 26.986166
+          "time": 26.614061
         }
       }
     },
     {
       "name": "pitch 6",
       "data": {
-        "requestId": "mxtlsk69-9a1s3u6g3ho",
+        "requestId": "mxto7z7w-k0evsa0z4sn",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -544,9 +544,9 @@
       "name": "audio signal 6",
       "data": {
         "context": "running",
-        "contextTime": 13.816,
-        "inputRms": 0.009003164798020052,
-        "outputRms": 0.003466770617722841,
+        "contextTime": 14.042666666666667,
+        "inputRms": 0.002749516746688431,
+        "outputRms": 0.002231557059315138,
         "sampleRate": 48000
       }
     },
@@ -558,21 +558,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 27.423499
+          "time": 27.094061
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 28.138166
+          "time": 27.851395
         }
       }
     },
     {
       "name": "pitch 0",
       "data": {
-        "requestId": "mxtlsl0h-dqivaszm77",
+        "requestId": "mxto807f-qn6xxue2rhc",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "bypassed",
@@ -589,21 +589,21 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 28.180833
+          "time": 27.936728
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 28.906166
+          "time": 28.736728
         }
       }
     },
     {
       "name": "paused DSP bypass",
       "data": {
-        "requestId": "mxtlsm31-dssy77xaz0v",
+        "requestId": "mxto81d0-f2u8wcp7mml",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "bypassed",
@@ -619,7 +619,7 @@
     {
       "name": "resumed DSP",
       "data": {
-        "requestId": "mxtlsmlh-h7hggvsmwjf",
+        "requestId": "mxto81wh-dax56bdeqst",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -636,7 +636,7 @@
       "name": "seek reapplied",
       "data": {
         "status": {
-          "requestId": "mxtlsngj-5fvvom959cs",
+          "requestId": "mxto82rq-vzwuik921y",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "applied",
@@ -648,14 +648,14 @@
           "itemId": "",
           "commandId": ""
         },
-        "beforeTime": 29.642166,
-        "afterTime": 35.602166
+        "beforeTime": 29.526061,
+        "afterTime": 35.539394
       }
     },
     {
       "name": "synthetic ad class bypass",
       "data": {
-        "requestId": "mxtlso4k-fhu1oau8pv",
+        "requestId": "mxto83ew-4qf1ov16n0o",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "ad",
@@ -671,7 +671,7 @@
     {
       "name": "synthetic ad class exit",
       "data": {
-        "requestId": "mxtlsotm-j4v91an597c",
+        "requestId": "mxto843m-u1g6mxdwd99",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
@@ -688,7 +688,7 @@
       "name": "reset",
       "data": {
         "status": {
-          "requestId": "mxtlsp61-qa96dqsfbrk",
+          "requestId": "mxto84fl-mmdrkt7sl7b",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "bypassed",
@@ -702,7 +702,7 @@
       "name": "disable",
       "data": {
         "status": {
-          "requestId": "mxtlsp61-qa96dqsfbrk",
+          "requestId": "mxto84fl-mmdrkt7sl7b",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "bypassed",
