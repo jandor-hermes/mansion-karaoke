@@ -1,5 +1,11 @@
 # Guest UI simplification plan
 
+> **Status: implemented 2026-12-18.** Phase 1 `24e9276`, Phase 2 `c88d7f8`, Phase 3
+> `d014e20` — tests 129 → 143 green. Phase 3 shipped the recommended
+> direct-apply + undo variant (interrupt confirms deleted, undo re-queues the
+> interrupted song via `/queue/next`); the shared-confirm merge was superseded
+> by it. Clear-queue confirm retained as planned.
+
 The phone guest page (`apps/control-plane/src/guest-ui.ts`, served at `GET /`) works but has
 accumulated controls faster than layout discipline. This plan reduces visible controls per
 surface without removing capability. No behavior/API changes; markup, CSS, and test
