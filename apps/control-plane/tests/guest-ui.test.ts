@@ -121,15 +121,52 @@ describe('guest UI page', () => {
         const html = await (await fetch(`${plane.url}/`)).text();
         expect(html).toContain('id="pitch-down"');
         expect(html).toContain('id="pitch-up"');
-        expect(html).toContain('id="pitch-reset"');
         expect(html).toContain('id="pitch-value"');
-        expect(html).toContain('id="pitch-hint"');
+        expect(html).not.toContain('id="pitch-reset"');
+        expect(html).not.toContain('pitch-hint');
+        expect(html).not.toContain('control-labels');
         expect(html).toContain('/control/pitch');
         expect(html).toContain('Key: ');
         expect(html).toContain('semitones');
+        expect(html).toContain('tap to reset to 0');
         expect(html).toContain('queue-item-pitch-down');
         expect(html).toContain('queue-item-pitch-up');
         expect(html).toContain('pitchSemitones'); // status dedup includes canonical field
+    });
+
+    it('renders the controls panel as a hero with two action rows', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+
+        expect(html).toContain('class="now-hero"');
+        expect(html).toContain('id="hero-title"');
+        expect(html).toContain('id="hero-state"');
+        expect(html).toContain('class="controls-primary"');
+        expect(html).toContain('class="controls-secondary"');
+        expect(html).toContain('id="control-toggle"');
+        expect(html).toContain('id="control-skip"');
+        expect(html).toContain('id="volume-down"');
+        expect(html).toContain('id="volume-up"');
+        expect(html).toContain('id="control-fullscreen"');
+        expect(html).not.toContain('class="controls"');
+        expect(html).not.toContain('control-labels');
+        expect(html).toContain('.controls-primary button { font-size:1.15rem; padding:.8rem 0;');
+        expect(html).toContain('.controls-secondary button { font-size:1rem;');
+    });
+
+    it('moves the auto-KJ host setting into the Profile dialog', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+
+        expect(html).toContain('id="profile-dialog"');
+        expect(html).toContain('id="profile-switch"');
+        expect(html).toContain('id="auto-kj-toggle"');
+        expect(html).toContain('/control/auto-kj');
+        expect(html).toContain('Automatically rotate singers');
+        expect(html).toContain('orders new songs so everyone gets a turn before repeats');
+        expect(html).toContain("$('profile-dialog').showModal()");
+        const controlsPanel = html.split('id="controls-panel"')[1]!.split('</section>')[0]!;
+        expect(controlsPanel).not.toContain('auto-kj');
     });
 
     it('renders the simplified one-button queue card with a conditional key chip', async () => {

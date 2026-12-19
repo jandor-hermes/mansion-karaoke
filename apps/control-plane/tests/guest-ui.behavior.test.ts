@@ -16,6 +16,7 @@ class FakeNode {
     disabled = false;
     className = '';
     tagName = '';
+    checked = false;
     dataset: Record<string, string> = {};
     children: FakeNode[] = [];
     parent: FakeNode | null = null;
@@ -461,7 +462,8 @@ describe('guest pitch controls', () => {
         expect(page.nodes.get('pitch-down')!.disabled).toBe(false);
         expect(page.nodes.get('pitch-up')!.disabled).toBe(false);
         expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0 semitones');
-        expect(page.nodes.get('pitch-reset')!.disabled).toBe(true);
+        expect(page.nodes.get('pitch-value')!.disabled).toBe(true);
+        expect(page.nodes.get('pitch-value')!.getAttribute('aria-label')).toMatch(/original pitch/);
     });
 
     it('disables boundary buttons with a visible reason and updates the signed label', async () => {
@@ -470,7 +472,7 @@ describe('guest pitch controls', () => {
 
         expect(page.nodes.get('pitch-down')!.disabled).toBe(true);
         expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −6 semitones');
-        expect(page.nodes.get('pitch-hint')!.textContent).toMatch(/lowest key|−6/i);
+        expect(page.nodes.get('pitch-down')!.getAttribute('aria-label')).toMatch(/lowest key/i);
 
         page.nodes.get('pitch-up')!.dispatch('click');
         await settle();
@@ -503,7 +505,7 @@ describe('guest pitch controls', () => {
         await settle();
         expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
 
-        page.nodes.get('pitch-reset')!.dispatch('click');
+        page.nodes.get('pitch-value')!.dispatch('click');
         await settle();
 
         expect(bodies).toContainEqual({ itemId: 'now', pitchSemitones: 0 });
@@ -514,7 +516,7 @@ describe('guest pitch controls', () => {
         const page = bootPitch(async () => response(200, liveStatus({ current: null })));
         await settle();
 
-        for (const id of ['pitch-down', 'pitch-up', 'pitch-reset']) expect(page.nodes.get(id)!.disabled).toBe(true);
+        for (const id of ['pitch-down', 'pitch-up', 'pitch-value']) expect(page.nodes.get(id)!.disabled).toBe(true);
         expect(page.nodes.get('pitch-value')!.textContent).toMatch(/no song/i);
     });
 
@@ -523,7 +525,8 @@ describe('guest pitch controls', () => {
         await settle();
 
         expect(page.nodes.get('pitch-up')!.disabled).toBe(true);
-        expect(page.nodes.get('pitch-hint')!.textContent).toMatch(/disconnect|reconnect|unavailable/i);
+        expect(page.nodes.get('pitch-value')!.textContent).toMatch(/unavailable/i);
+        expect(page.nodes.get('pitch-value')!.getAttribute('aria-label')).toMatch(/unavailable/i);
     });
 
     it('hides the key chip at zero pitch and shows it when nonzero', async () => {
@@ -672,6 +675,65 @@ describe('guest pitch controls', () => {
         await settle();
 
         expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −3 semitones');
+    });
+});
+
+describe('guest profile flow', () => {
+    function bootProfile(fetch: (path: string, init?: any) => Promise<any>) {
+        return boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch,
+            worker: FakeWorker,
+        });
+    }
+
+    it('opens the Profile dialog from the header button and shows the singer name', async () => {
+        const page = bootProfile(async () => response(200, { current: null, queue: [], history: [], playback: {} }));
+        await settle();
+
+        page.nodes.get('change-token')!.dispatch('click');
+        expect(page.nodes.get('profile-dialog')!.hidden).toBe(false);
+        expect(page.nodes.get('profile-guest')!.textContent).toBe('Singing as Ada');
+        expect(page.nodes.get('auto-kj-toggle')!.hidden).toBe(false);
+
+        page.nodes.get('profile-cancel')!.dispatch('click');
+        expect(page.nodes.get('profile-dialog')!.hidden).toBe(true);
+
+        page.nodes.get('change-token')!.dispatch('click');
+        page.nodes.get('profile-switch')!.dispatch('click');
+        expect(page.nodes.get('auth-gate')!.hidden).toBe(false);
+        expect(page.nodes.get('token-status')!.textContent).toMatch(/name or party token/i);
+    });
+
+    it('toggles auto-KJ from the Profile dialog and POSTs /control/auto-kj, reverting on failure', async () => {
+        const bodies: Array<unknown> = [];
+        let fail = true;
+        const page = bootProfile(async (path, init) => {
+            if (path === '/control/auto-kj') {
+                bodies.push(JSON.parse(String(init?.body)));
+                if (fail) return response(500);
+                return response(200, { current: null, queue: [], history: [], playback: {}, autoKj: { enabled: JSON.parse(String(init?.body)).enabled } });
+            }
+            return response(200, { current: null, queue: [], history: [], playback: {} });
+        });
+        await settle();
+
+        page.nodes.get('change-token')!.dispatch('click');
+        const toggle = page.nodes.get('auto-kj-toggle')!;
+        toggle.checked = true;
+        toggle.dispatch('change');
+        await settle();
+        expect(bodies).toContainEqual({ enabled: true });
+        // Reverted on failure.
+        expect(toggle.checked).toBe(false);
+        expect(toggle.disabled).toBe(false);
+
+        fail = false;
+        toggle.checked = true;
+        toggle.dispatch('change');
+        await settle();
+        expect(bodies).toEqual([{ enabled: true }, { enabled: true }]);
+        expect(toggle.checked).toBe(true);
     });
 });
 
