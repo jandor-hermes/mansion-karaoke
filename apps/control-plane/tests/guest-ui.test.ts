@@ -206,6 +206,28 @@ describe('guest UI page', () => {
         expect(html).toContain("pitchWrite(item.itemId,pending,epoch)");
     });
 
+    it('styles the song-actions sheet with a clear hierarchy (mobile QA fix)', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+        const sheet = html.split('id="song-actions"')[1]!.split('</dialog>')[0]!;
+
+        // Add to queue stays the one bright primary action.
+        expect(sheet).toContain('id="action-add" class="primary"');
+        // Play next / Play now are bright enabled accents, not muted danger red.
+        expect(sheet).toContain('id="action-next" class="accent"');
+        expect(sheet).toContain('id="action-now" class="accent"');
+        expect(sheet).toContain('id="queue-item-play" class="accent"');
+        // Destructive Remove keeps its danger styling.
+        expect(sheet).toContain('id="queue-item-remove" class="danger"');
+        // Preview link and Cancel are lighter text-weight ghost buttons.
+        expect(sheet).toContain('id="action-preview" class="ghost"');
+        expect(sheet).toContain('id="action-cancel" class="ghost"');
+        expect(html).toContain('.sheet-actions .accent { background:var(--raised); color:var(--accent);');
+        expect(html).toContain('.sheet-actions .ghost { background:transparent; color:var(--muted);');
+        // 44px touch target preserved on the ghost buttons.
+        expect(html).toContain('.sheet-actions .ghost { background:transparent; color:var(--muted); border-radius:999px; padding:.6rem .9rem; font-weight:600; min-height:44px; }');
+    });
+
     it('serves the status worker at GET /guest-worker.js without a token', async () => {
         const plane = await start();
         const response = await fetch(`${plane.url}/guest-worker.js`);
