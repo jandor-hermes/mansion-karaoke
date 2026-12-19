@@ -461,7 +461,7 @@ describe('guest pitch controls', () => {
 
         expect(page.nodes.get('pitch-down')!.disabled).toBe(false);
         expect(page.nodes.get('pitch-up')!.disabled).toBe(false);
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0');
         expect(page.nodes.get('pitch-value')!.disabled).toBe(true);
         expect(page.nodes.get('pitch-value')!.getAttribute('aria-label')).toMatch(/original pitch/);
     });
@@ -471,13 +471,13 @@ describe('guest pitch controls', () => {
         await settle();
 
         expect(page.nodes.get('pitch-down')!.disabled).toBe(true);
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −6 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −6');
         expect(page.nodes.get('pitch-down')!.getAttribute('aria-label')).toMatch(/lowest key/i);
 
         page.nodes.get('pitch-up')!.dispatch('click');
         await settle();
         // Optimistic display reflects the newest write; canonical status converges.
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −5 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −5');
     });
 
     it('sends absolute pitch writes to /control/pitch with the item id', async () => {
@@ -503,13 +503,13 @@ describe('guest pitch controls', () => {
             return response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: acceptedPitch } }));
         });
         await settle();
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2');
 
         page.nodes.get('pitch-value')!.dispatch('click');
         await settle();
 
         expect(bodies).toContainEqual({ itemId: 'now', pitchSemitones: 0 });
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0');
     });
 
     it('disables the whole Key group when no song is playing', async () => {
@@ -617,7 +617,7 @@ describe('guest pitch controls', () => {
         await settle();
 
         openQueueSheet(page);
-        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 6 semitones');
+        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 6');
         expect(page.nodes.get('queue-item-pitch-up')!.disabled).toBe(true);
         expect(page.nodes.get('queue-item-pitch-up')!.getAttribute('aria-label')).toMatch(/highest key/i);
         expect(page.nodes.get('queue-item-status')!.textContent).toMatch(/highest key/i);
@@ -633,7 +633,7 @@ describe('guest pitch controls', () => {
         await settle();
 
         openQueueSheet(page);
-        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 0 semitones');
+        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 0');
         page.nodes.get('queue-item-pitch-up')!.dispatch('click');
         await settle();
 
@@ -661,12 +661,12 @@ describe('guest pitch controls', () => {
         await settle();
         page.nodes.get('pitch-up')!.dispatch('click');
         await settle();
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2');
 
         firstPitch.resolve(response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: 1 } })));
         await settle();
         // The stale response must NOT roll the displayed value back to 1.
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2');
         expect(responses).toBeGreaterThanOrEqual(2);
     });
 
@@ -674,7 +674,7 @@ describe('guest pitch controls', () => {
         const page = bootPitch(async () => response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: -3 } })));
         await settle();
 
-        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −3 semitones');
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −3');
     });
 });
 

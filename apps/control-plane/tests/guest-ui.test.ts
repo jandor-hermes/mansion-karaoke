@@ -133,8 +133,11 @@ describe('guest UI page', () => {
         expect(html).not.toContain('control-labels');
         expect(html).toContain('/control/pitch');
         expect(html).toContain('Key: ');
-        expect(html).toContain('semitones');
         expect(html).toContain('tap to reset to 0');
+        // QA fix: short signed display value ("Key: 0") so the label never wraps;
+        // the fuller "semitones" wording lives only in the aria-labels.
+        expect(html).toContain('>Key: 0</button>');
+        expect(html).not.toContain('Key: 0 semitones');
         expect(html).toContain('queue-item-pitch-down');
         expect(html).toContain('queue-item-pitch-up');
         expect(html).toContain('pitchSemitones'); // status dedup includes canonical field
@@ -158,6 +161,29 @@ describe('guest UI page', () => {
         expect(html).not.toContain('control-labels');
         expect(html).toContain('.controls-primary button { font-size:1.15rem; padding:.8rem 0;');
         expect(html).toContain('.controls-secondary button { font-size:1rem;');
+        // QA fix: the key stepper renders as one clustered control with a
+        // raised background; the hero keeps title + state only (the header
+        // now-strip stays the canonical glance source for title + meta).
+        expect(html).toContain('class="pitch-cluster" role="group" aria-label="Key shift"');
+        expect(html).toContain('.pitch-cluster { display:flex; align-items:center; gap:.25rem; padding:.15rem; background:var(--surface); border:1px solid #3f3f3f; border-radius:.6rem; }');
+        expect(html).toContain('.pitch-cluster .pitch-step { min-width:44px; min-height:44px;');
+        expect(html).toContain('.pitch-cluster .pitch-value { flex:1; min-width:0; text-align:center; color:var(--muted); font-size:.78rem; font-weight:700; padding:0; white-space:nowrap; }');
+    });
+
+    it('keeps the hero duplication-free against the header now-strip (mobile QA fix)', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+        const hero = html.split('class="now-hero"')[1]!.split('</div>')[0]!;
+        expect(hero).toContain('id="hero-title"');
+        expect(hero).toContain('id="hero-state"');
+        // Hero state copy is a short state word, never the duplicated meta line.
+        expect(html).toContain("$('hero-state').textContent=nowState;");
+        expect(html).toContain("nowState='Playing';");
+        expect(html).toContain("nowState='Paused';");
+        expect(html).toContain("nowState='Connecting…';");
+        // The header now-strip keeps the full detail line (meta lives there).
+        expect(html).toContain("'Now playing · '+itemDetails(current)");
+        expect(html).toContain("'Paused · '+itemDetails(current)");
     });
 
     it('moves the auto-KJ host setting into the Profile dialog', async () => {
