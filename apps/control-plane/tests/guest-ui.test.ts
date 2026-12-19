@@ -113,7 +113,24 @@ describe('guest UI page', () => {
         expect(html).toContain('new Worker(\'/guest-worker.js\')'); // status worker
         expect(html).toContain("addEventListener('visibilitychange'"); // wake resync
         expect(html).toContain("addEventListener('online'");
-        expect(html).toContain("addEventListener('pageshow'");
+        expect(html).toContain("addEventListener('pageshow'"); // wake resync
+    });
+
+    it('renders the pitch key controls and per-entry editor hooks', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+        expect(html).toContain('id="pitch-down"');
+        expect(html).toContain('id="pitch-up"');
+        expect(html).toContain('id="pitch-reset"');
+        expect(html).toContain('id="pitch-value"');
+        expect(html).toContain('id="pitch-hint"');
+        expect(html).toContain('/control/pitch');
+        expect(html).toContain('Key: ');
+        expect(html).toContain('semitones');
+        expect(html).toContain('queue-pitch-down');
+        expect(html).toContain('queue-pitch-up');
+        expect(html).toContain('data-pitch-item-id');
+        expect(html).toContain('pitchSemitones'); // status dedup includes canonical field
     });
 
     it('serves the status worker at GET /guest-worker.js without a token', async () => {

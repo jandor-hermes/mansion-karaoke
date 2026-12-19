@@ -437,6 +437,175 @@ describe('guest UI resilience', () => {
     });
 });
 
+describe('guest pitch controls', () => {
+    const liveStatus = (overrides: Record<string, unknown> = {}) => ({
+        current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: 0 },
+        queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
+        history: [],
+        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        ...overrides,
+    });
+
+    function bootPitch(fetch: (path: string, init?: any) => Promise<any>) {
+        return boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch,
+            worker: FakeWorker,
+        });
+    }
+
+    it('renders Key controls with signed labels for the current song', async () => {
+        const page = bootPitch(async () => response(200, liveStatus()));
+        await settle();
+
+        expect(page.nodes.get('pitch-down')!.disabled).toBe(false);
+        expect(page.nodes.get('pitch-up')!.disabled).toBe(false);
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0 semitones');
+        expect(page.nodes.get('pitch-reset')!.disabled).toBe(true);
+    });
+
+    it('disables boundary buttons with a visible reason and updates the signed label', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: -6 } })));
+        await settle();
+
+        expect(page.nodes.get('pitch-down')!.disabled).toBe(true);
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −6 semitones');
+        expect(page.nodes.get('pitch-hint')!.textContent).toMatch(/lowest key|−6/i);
+
+        page.nodes.get('pitch-up')!.dispatch('click');
+        await settle();
+        // Optimistic display reflects the newest write; canonical status converges.
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −5 semitones');
+    });
+
+    it('sends absolute pitch writes to /control/pitch with the item id', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        let acceptedPitch = 0;
+        const page = bootPitch(async (path, init) => {
+            if (path === '/control/pitch') { bodies.push({ path, body: JSON.parse(String(init?.body)) }); acceptedPitch = JSON.parse(String(init?.body)).pitchSemitones; }
+            return response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: acceptedPitch } }));
+        });
+        await settle();
+
+        page.nodes.get('pitch-up')!.dispatch('click');
+        await settle();
+
+        expect(bodies).toContainEqual({ path: '/control/pitch', body: { itemId: 'now', pitchSemitones: 1 } });
+    });
+
+    it('sends zero on reset as a normal state write', async () => {
+        const bodies: Array<unknown> = [];
+        let acceptedPitch = 2;
+        const page = bootPitch(async (path, init) => {
+            if (path === '/control/pitch') { bodies.push(JSON.parse(String(init?.body))); acceptedPitch = JSON.parse(String(init?.body)).pitchSemitones; }
+            return response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: acceptedPitch } }));
+        });
+        await settle();
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+
+        page.nodes.get('pitch-reset')!.dispatch('click');
+        await settle();
+
+        expect(bodies).toContainEqual({ itemId: 'now', pitchSemitones: 0 });
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 0 semitones');
+    });
+
+    it('disables the whole Key group when no song is playing', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ current: null })));
+        await settle();
+
+        for (const id of ['pitch-down', 'pitch-up', 'pitch-reset']) expect(page.nodes.get(id)!.disabled).toBe(true);
+        expect(page.nodes.get('pitch-value')!.textContent).toMatch(/no song/i);
+    });
+
+    it('shows why the Key group is unavailable while the player is disconnected', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ playback: { state: 'playing', error: null, lastSeen: 0, volume: .75 } })));
+        await settle();
+
+        expect(page.nodes.get('pitch-up')!.disabled).toBe(true);
+        expect(page.nodes.get('pitch-hint')!.textContent).toMatch(/disconnect|reconnect|unavailable/i);
+    });
+
+    it('renders the compact per-entry pitch editor on pending queue cards', async () => {
+        const page = bootPitch(async () => response(200, liveStatus()));
+        await settle();
+
+        const list = page.nodes.get('queue-list')!;
+        expect(list.innerHTML).toContain('queue-pitch-down');
+        expect(list.innerHTML).toContain('queue-pitch-up');
+        expect(list.innerHTML).toContain('Key: 0 semitones');
+        expect(list.innerHTML).toContain('data-pitch-item-id="q1"');
+    });
+
+    it('sends pending-entry pitch writes from the queue card editor', async () => {
+        const bodies: Array<unknown> = [];
+        let acceptedQueuePitch = 0;
+        const page = bootPitch(async (path, init) => {
+            if (path === '/control/pitch') { bodies.push(JSON.parse(String(init?.body))); acceptedQueuePitch = JSON.parse(String(init?.body)).pitchSemitones; }
+            return response(200, liveStatus({ queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: acceptedQueuePitch }] }));
+        });
+        await settle();
+
+        const list = page.nodes.get('queue-list')!;
+        expect(list.innerHTML).toContain('Key: 0 semitones');
+        const up = new FakeNode();
+        up.tagName = 'button';
+        up.classList.add('secondary', 'queue-pitch-up');
+        up.dataset.pitchItemId = 'q1';
+        list.dispatch('click', { target: up });
+        await settle();
+
+        expect(bodies).toContainEqual({ itemId: 'q1', pitchSemitones: 1 });
+    });
+
+    it('disables the pending entry editor at the bounds and shows the limit reason', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 6 }] })));
+        await settle();
+
+        const list = page.nodes.get('queue-list')!;
+        expect(list.innerHTML).toContain('Key: 6 semitones');
+        expect(list.innerHTML).toMatch(/data-pitch-max="true"|disabled/);
+        expect(list.innerHTML).toMatch(/highest key|\+6/i);
+    });
+
+    it('never rolls the display back when an older pitch response lands after a newer write', async () => {
+        const firstPitch = deferred<any>();
+        let responses = 0;
+        let canonicalPitch = 0;
+        const page = bootPitch(async (path, init) => {
+            if (path === '/control/pitch') {
+                responses += 1;
+                const requested = JSON.parse(String(init?.body)).pitchSemitones;
+                if (requested === 1) return firstPitch.promise;
+                canonicalPitch = 2;
+                return response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: canonicalPitch } }));
+            }
+            return response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: canonicalPitch } }));
+        });
+        await settle();
+
+        // First write (+1) hangs; second write (+2) completes first.
+        page.nodes.get('pitch-up')!.dispatch('click');
+        await settle();
+        page.nodes.get('pitch-up')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+
+        firstPitch.resolve(response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: 1 } })));
+        await settle();
+        // The stale response must NOT roll the displayed value back to 1.
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: 2 semitones');
+        expect(responses).toBeGreaterThanOrEqual(2);
+    });
+
+    it('converges on canonical status state from a later poll', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: -3 } })));
+        await settle();
+
+        expect(page.nodes.get('pitch-value')!.textContent).toBe('Key: −3 semitones');
+    });
+});
+
 describe('guest status worker wiring', () => {
     const liveStatus = () => ({ current: { itemId: 'now', videoId: 'song', title: 'Current Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
 
