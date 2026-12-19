@@ -22,7 +22,7 @@
             "paused": false,
             "rate": 1,
             "readyState": 4,
-            "time": 10.59752
+            "time": 13.478083
           }
         },
         "after": {
@@ -33,7 +33,7 @@
             "paused": false,
             "rate": 1,
             "readyState": 4,
-            "time": 12.693541
+            "time": 15.52952
           }
         }
       }
@@ -48,7 +48,7 @@
       "name": "enabled",
       "data": {
         "status": {
-          "requestId": "mxtlaj2a-8mu26qmlfyk",
+          "requestId": "mxto93n5-9u296igau2",
           "contextState": "closed",
           "sampleRate": null,
           "status": "bypassed",
@@ -80,22 +80,22 @@
     {
       "name": "pitch -6",
       "data": {
-        "requestId": "mxtlajlb-qkdmnhpidxh",
+        "requestId": "mxto94fa-oj8kc0o4gdh",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -6,
         "requestedSemitones": -6,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -6",
       "data": {
         "context": "running",
-        "contextTime": 0.912,
-        "inputRms": 0.08204140270825606,
-        "outputRms": 0.08085363271454682,
+        "contextTime": 0.9493333333333334,
+        "inputRms": 0.11801947995523474,
+        "outputRms": 0.11811740789229982,
         "sampleRate": 48000
       }
     },
@@ -107,36 +107,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 14.97802
+          "time": 17.74302
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 15.77802
+          "time": 18.500353
         }
       }
     },
     {
       "name": "pitch -5",
       "data": {
-        "requestId": "mxtlakx8-c6v87k44pc",
+        "requestId": "mxto95tk-ush7abn6dzj",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -5,
         "requestedSemitones": -5,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -5",
       "data": {
         "context": "running",
-        "contextTime": 2.032,
-        "inputRms": 0.0899590223635498,
-        "outputRms": 0.09123938518636644,
+        "contextTime": 2.1546666666666665,
+        "inputRms": 0.0968046313764752,
+        "outputRms": 0.09245408459152415,
         "sampleRate": 48000
       }
     },
@@ -148,36 +148,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 16.09802
+          "time": 18.937686
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 16.89802
+          "time": 19.673686
         }
       }
     },
     {
       "name": "pitch -4",
       "data": {
-        "requestId": "mxtlaltl-5syreezqlcj",
+        "requestId": "mxto96qp-iw2t3di12yr",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -4,
         "requestedSemitones": -4,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -4",
       "data": {
         "context": "running",
-        "contextTime": 3.2586666666666666,
-        "inputRms": 0.06640459446090384,
-        "outputRms": 0.06232338443011463,
+        "contextTime": 3.36,
+        "inputRms": 0.07621990308729223,
+        "outputRms": 0.08326233542496525,
         "sampleRate": 48000
       }
     },
@@ -189,36 +189,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 17.34602
+          "time": 20.11102
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 18.060686
+          "time": 20.921686
         }
       }
     },
     {
       "name": "pitch -3",
       "data": {
-        "requestId": "mxtlamq1-c3akw50dst",
+        "requestId": "mxto97os-mpjq42lfebl",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -3,
         "requestedSemitones": -3,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -3",
       "data": {
         "context": "running",
-        "contextTime": 4.442666666666667,
-        "inputRms": 0.1345550272498022,
-        "outputRms": 0.1383664277414608,
+        "contextTime": 4.576,
+        "inputRms": 0.06740801734453362,
+        "outputRms": 0.04437437936362045,
         "sampleRate": 48000
       }
     },
@@ -230,36 +230,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 18.508686
+          "time": 21.369686
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 19.308686
+          "time": 22.09502
         }
       }
     },
     {
       "name": "pitch -2",
       "data": {
-        "requestId": "mxtlannq-feb4xpg03zd",
+        "requestId": "mxto98kx-bsisp2lh3p",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -2,
         "requestedSemitones": -2,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -2",
       "data": {
         "context": "running",
-        "contextTime": 5.648,
-        "inputRms": 0.10340897794532242,
-        "outputRms": 0.09619428975376566,
+        "contextTime": 5.717333333333333,
+        "inputRms": 0.0412274969030707,
+        "outputRms": 0.03479460928890908,
         "sampleRate": 48000
       }
     },
@@ -271,36 +271,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 19.71402
+          "time": 22.489686
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 20.471353
+          "time": 23.24702
         }
       }
     },
     {
       "name": "pitch -1",
       "data": {
-        "requestId": "mxtlaokm-5u5p9gdgefn",
+        "requestId": "mxto99hv-61rpgfstfu",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": -1,
         "requestedSemitones": -1,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal -1",
       "data": {
         "context": "running",
-        "contextTime": 6.757333333333333,
-        "inputRms": 0.09641227157128904,
-        "outputRms": 0.08597325165741786,
+        "contextTime": 6.912,
+        "inputRms": 0.04234764586927801,
+        "outputRms": 0.031040849064156092,
         "sampleRate": 48000
       }
     },
@@ -312,36 +312,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 20.83402
+          "time": 23.69502
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 21.63402
+          "time": 24.452353
         }
       }
     },
     {
       "name": "pitch 1",
       "data": {
-        "requestId": "mxtlapga-1r011dr6g25",
+        "requestId": "mxto9aen-r995uidt23n",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 1,
         "requestedSemitones": 1,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 1",
       "data": {
         "context": "running",
-        "contextTime": 7.973333333333334,
-        "inputRms": 0.04661568937335276,
-        "outputRms": 0.04492410044999888,
+        "contextTime": 8.096,
+        "inputRms": 0.1703181671991462,
+        "outputRms": 0.07327410841092052,
         "sampleRate": 48000
       }
     },
@@ -353,36 +353,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 22.039353
+          "time": 24.857686
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 22.85002
+          "time": 25.657686
         }
       }
     },
     {
       "name": "pitch 2",
       "data": {
-        "requestId": "mxtlaqdw-ls94j2e1am",
+        "requestId": "mxto9bbp-g2xgfdkc2v",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 2,
         "requestedSemitones": 2,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 2",
       "data": {
         "context": "running",
-        "contextTime": 9.157333333333334,
-        "inputRms": 0.026736560598737472,
-        "outputRms": 0.02670155242058744,
+        "contextTime": 9.290666666666668,
+        "inputRms": 0.03362105182168272,
+        "outputRms": 0.061532224223260795,
         "sampleRate": 48000
       }
     },
@@ -394,36 +394,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 23.244686
+          "time": 26.052353
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 24.012686
+          "time": 26.788353
         }
       }
     },
     {
       "name": "pitch 3",
       "data": {
-        "requestId": "mxtlara8-bdwbvg4jee7",
+        "requestId": "mxto9c82-c5t6g1gnn9i",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 3,
         "requestedSemitones": 3,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 3",
       "data": {
         "context": "running",
-        "contextTime": 10.330666666666668,
-        "inputRms": 0.15629831870948213,
-        "outputRms": 0.10080264710449102,
+        "contextTime": 10.432,
+        "inputRms": 0.0031350009350773114,
+        "outputRms": 0.002792284077707447,
         "sampleRate": 48000
       }
     },
@@ -435,36 +435,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 24.407353
+          "time": 27.18302
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 25.175353
+          "time": 27.98302
         }
       }
     },
     {
       "name": "pitch 4",
       "data": {
-        "requestId": "mxtlas6h-it8b8iqwg1",
+        "requestId": "mxto9d4j-vl49s855j",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 4,
         "requestedSemitones": 4,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 4",
       "data": {
         "context": "running",
-        "contextTime": 11.472,
-        "inputRms": 0.009023274231680478,
-        "outputRms": 0.003868778764214719,
+        "contextTime": 11.648,
+        "inputRms": 0.014826663053381829,
+        "outputRms": 0.018010192621321343,
         "sampleRate": 48000
       }
     },
@@ -476,36 +476,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 25.57002
+          "time": 28.420353
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 26.33802
+          "time": 29.188353
         }
       }
     },
     {
       "name": "pitch 5",
       "data": {
-        "requestId": "mxtlat35-rooio0ondy",
+        "requestId": "mxto9e1r-3flvg7frtp6",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 5,
         "requestedSemitones": 5,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 5",
       "data": {
         "context": "running",
-        "contextTime": 12.624,
-        "inputRms": 0.0020717664882698994,
-        "outputRms": 0.002060962666452262,
+        "contextTime": 12.821333333333332,
+        "inputRms": 0.02612716050477796,
+        "outputRms": 0.025334536937297217,
         "sampleRate": 48000
       }
     },
@@ -517,36 +517,36 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 26.700686
+          "time": 29.58302
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 27.500686
+          "time": 30.35102
         }
       }
     },
     {
       "name": "pitch 6",
       "data": {
-        "requestId": "mxtlatyy-brna7bypjiw",
+        "requestId": "mxto9eyt-c8ouirytt6s",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 6,
         "requestedSemitones": 6,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
       "name": "audio signal 6",
       "data": {
         "context": "running",
-        "contextTime": 13.818666666666669,
-        "inputRms": 0.01988276170063172,
-        "outputRms": 0.017635260800028547,
+        "contextTime": 14.005333333333333,
+        "inputRms": 0.031180267825846205,
+        "outputRms": 0.029691859895214025,
         "sampleRate": 48000
       }
     },
@@ -558,27 +558,27 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 27.895353
+          "time": 30.788353
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 28.652686
+          "time": 31.545686
         }
       }
     },
     {
       "name": "pitch 0",
       "data": {
-        "requestId": "mxtlauvi-g1198aebzkt",
+        "requestId": "mxto9fvx-36emdl3sq85",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "bypassed",
         "semitones": 0,
         "requestedSemitones": 0,
-        "processorLatencyMs": 38
+        "processorLatencyMs": 75
       }
     },
     {
@@ -589,27 +589,27 @@
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 28.73802
+          "time": 31.63102
         },
         "after": {
           "error": null,
           "paused": false,
           "rate": 1,
           "readyState": 4,
-          "time": 29.463353
+          "time": 32.388353
         }
       }
     },
     {
       "name": "paused DSP bypass",
       "data": {
-        "requestId": "mxtlavyl-ma1n5rtpbdm",
+        "requestId": "mxto9h1g-6pucrt0z96d",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "bypassed",
         "semitones": 0,
         "requestedSemitones": 3,
-        "processorLatencyMs": 38,
+        "processorLatencyMs": 75,
         "loadGeneration": 0,
         "videoId": "",
         "itemId": "",
@@ -619,13 +619,13 @@
     {
       "name": "resumed DSP",
       "data": {
-        "requestId": "mxtlawi9-wnvn261092",
+        "requestId": "mxto9hjz-ym9r0i86lde",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 3,
         "requestedSemitones": 3,
-        "processorLatencyMs": 38,
+        "processorLatencyMs": 75,
         "loadGeneration": 0,
         "videoId": "",
         "itemId": "",
@@ -636,32 +636,32 @@
       "name": "seek reapplied",
       "data": {
         "status": {
-          "requestId": "mxtlaxei-gqlkiz9bm0u",
+          "requestId": "mxto9ifv-gf3pujqbdf7",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "applied",
           "semitones": 3,
           "requestedSemitones": 3,
-          "processorLatencyMs": 38,
+          "processorLatencyMs": 75,
           "loadGeneration": 0,
           "videoId": "",
           "itemId": "",
           "commandId": ""
         },
-        "beforeTime": 30.252686,
-        "afterTime": 36.298019
+        "beforeTime": 33.177686,
+        "afterTime": 39.180352
       }
     },
     {
       "name": "synthetic ad class bypass",
       "data": {
-        "requestId": "mxtlay17-9z7ghy268jc",
+        "requestId": "mxto9j2i-wvjg35d4vek",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "ad",
         "semitones": 0,
         "requestedSemitones": 3,
-        "processorLatencyMs": 38,
+        "processorLatencyMs": 75,
         "loadGeneration": 0,
         "videoId": "",
         "itemId": "",
@@ -671,13 +671,13 @@
     {
       "name": "synthetic ad class exit",
       "data": {
-        "requestId": "mxtlaypp-ahwd2qpk6if",
+        "requestId": "mxto9jru-9u05232dtph",
         "contextState": "running",
         "sampleRate": 48000,
         "status": "applied",
         "semitones": 3,
         "requestedSemitones": 3,
-        "processorLatencyMs": 38,
+        "processorLatencyMs": 75,
         "loadGeneration": 0,
         "videoId": "",
         "itemId": "",
@@ -688,13 +688,13 @@
       "name": "reset",
       "data": {
         "status": {
-          "requestId": "mxtlaz1w-fqtukllhfw",
+          "requestId": "mxto9k3s-8wzuiqofem7",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "bypassed",
           "semitones": 0,
           "requestedSemitones": 0,
-          "processorLatencyMs": 38
+          "processorLatencyMs": 75
         }
       }
     },
@@ -702,13 +702,13 @@
       "name": "disable",
       "data": {
         "status": {
-          "requestId": "mxtlaz1w-fqtukllhfw",
+          "requestId": "mxto9k3s-8wzuiqofem7",
           "contextState": "running",
           "sampleRate": 48000,
           "status": "bypassed",
           "semitones": 0,
           "requestedSemitones": 0,
-          "processorLatencyMs": 38
+          "processorLatencyMs": 75
         }
       }
     }

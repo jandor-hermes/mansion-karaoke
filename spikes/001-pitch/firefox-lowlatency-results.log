@@ -1,58 +1,55 @@
-1797634692868	geckodriver	INFO	Listening on 127.0.0.1:62965
-1797634692894	mozrunner::runner	INFO	Running command: MOZ_CRASHREPORTER="1" MOZ_CRASHREPORTER_NO_REPORT="1" MOZ_CRASHREPORTER_SHUTDOWN="1" MOZ_REMOTE_ALLOW_SYSTEM ... te-allow-hosts" "localhost" "-foreground" "-no-remote" "-profile" "/Users/hermes/.hermes/cache/scratch/rust_mozprofileWOFWLE"
+1797639662877	geckodriver	INFO	Listening on 127.0.0.1:58923
+1797639662944	mozrunner::runner	INFO	Running command: MOZ_CRASHREPORTER="1" MOZ_CRASHREPORTER_NO_REPORT="1" MOZ_CRASHREPORTER_SHUTDOWN="1" MOZ_REMOTE_ALLOW_SYSTEM ... te-allow-hosts" "localhost" "-foreground" "-no-remote" "-profile" "/Users/hermes/.hermes/cache/scratch/rust_mozprofile0HekZB"
 *** You are running in headless mode.
-console.error: "CPD: got update status: pending-elevate"
-1797634693343	Marionette	INFO	Marionette enabled
-1797634693420	Marionette	INFO	Listening on port 62976
-WebDriver BiDi listening on ws://127.0.0.1:62966
-Read port: 62976
-1797634693522	RemoteAgent	WARN	TLS certificate errors will be ignored for this session
+1797639663289	Marionette	INFO	Marionette enabled
+1797639663380	Marionette	INFO	Listening on port 58931
+WebDriver BiDi listening on ws://127.0.0.1:58924
+Read port: 58931
+1797639663490	RemoteAgent	WARN	TLS certificate errors will be ignored for this session
 [GFX1-]: RenderCompositorSWGL failed mapping default framebuffer, no dt
 console.error: "Experiment desktop-release-rollout-show-relay-to-all-browsers-next-sign-up-modal-cta has unknown featureId: email-autocomplete-relay"
 console.error: "Experiment visual-card-updates has unknown featureId: newtabRefinedCardsLayout"
 console.error: "Experiment enable-nimbus-unenrollment-synchronization has unknown featureId: nimbusStore"
 console.error: "Experiment private-window-visual-refresh-design-change-only has unknown featureId: feltPrivacy"
-sysctlbyname for kern.hv_vmm_present failed with status -1JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
+sysctlbyname for kern.hv_vmm_present failed with status -1JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
 JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval, line 1: unreachable code after return statement
 JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 7424: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
-JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 7424 > eval line 1 > eval line 1 > eval, line 1: WebGPU is disabled. Search for `WEBGPU` in `about:support` for details
-1797634708873	RemoteAgent	WARN	PollPromise timed out after 0 ms
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval, line 5823: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval line 1 > eval, line 1: unreachable code after return statement
+JavaScript warning: https://www.google.com/js/th/SrE9lmNHZRUHZAIpC3zluyiNxq2GZclQpTUpAPOey1Y.js line 2 > eval line 5823 > eval line 1 > eval line 1 > eval, line 1: WebGPU is disabled. Search for `WEBGPU` in `about:support` for details
+JavaScript error: chrome://remote/content/marionette/actors/MarionetteCommandsChild.sys.mjs, line 205: InactiveActor: Actor is no longer active
 console.error: "Experiment desktop-release-rollout-show-relay-to-all-browsers-next-sign-up-modal-cta has unknown featureId: email-autocomplete-relay"
 console.error: "Experiment visual-card-updates has unknown featureId: newtabRefinedCardsLayout"
 console.error: "Experiment enable-nimbus-unenrollment-synchronization has unknown featureId: nimbusStore"
 console.error: "Experiment private-window-visual-refresh-design-change-only has unknown featureId: feltPrivacy"
-1797634731131	Marionette	INFO	Stopped listening on port 62976
-JavaScript warning: https://www.youtube.com/watch?v=aqz-KE-bpKQ, line 15: Script terminated by timeout at:
-@https://www.youtube.com/watch?v=aqz-KE-bpKQ:15:490
+1797639703892	Marionette	INFO	Stopped listening on port 58931
+JavaScript warning: https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.1AerhUUHffg.2021.O/am=AAAAAAAIAAAABEBq/d=1/br=1/rs=AGKMywEKUuTvQaolEkFeUmS0PwRpXFDn2A/m=base, line 802: Script terminated by timeout at:
+_.VZ@https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.1AerhUUHffg.2021.O/am=AAAAAAAIAAAABEBq/d=1/br=1/rs=AGKMywEKUuTvQaolEkFeUmS0PwRpXFDn2A/m=base:802:17
+_.dC@https://www.youtube.com/s/_/ytmainappweb/_/js/k=ytmainappweb.base_module_set.en_US.1AerhUUHffg.2021.O/am=AAAAAAAIAAAABEBq/d=1/br=1/rs=AGKMywEKUuTvQaolEkFeUmS0PwRpXFDn2A/m=base:1412:32
+@https://www.youtube.com/watch?v=aqz-KE-bpKQ:15:496
 
-JavaScript warning: https://www.youtube.com/s/player/32ecd6ef/player_es6_tcl.vflset/en_US/base.js, line 7229: Script terminated by timeout at:
-b@https://www.youtube.com/s/player/32ecd6ef/player_es6_tcl.vflset/en_US/base.js:7229:433
-f@https://www.youtube.com/s/player/32ecd6ef/player_es6_tcl.vflset/en_US/base.js:1980:121
-
-1797634731575	webdriver::server	INFO	Shutting down
+1797639704445	webdriver::server	INFO	Shutting down
