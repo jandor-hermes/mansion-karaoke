@@ -526,18 +526,101 @@ describe('guest pitch controls', () => {
         expect(page.nodes.get('pitch-hint')!.textContent).toMatch(/disconnect|reconnect|unavailable/i);
     });
 
-    it('renders the compact per-entry pitch editor on pending queue cards', async () => {
+    it('hides the key chip at zero pitch and shows it when nonzero', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ queue: [
+            { itemId: 'q1', videoId: 'queued', title: 'Zero Song', pitchSemitones: 0 },
+            { itemId: 'q2', videoId: 'queued2', title: 'Tuned Song', pitchSemitones: -2 },
+        ] })));
+        await settle();
+
+        const html = page.nodes.get('queue-list')!.innerHTML;
+        const zeroCard = html.split('</div>').find((card) => card.includes('data-item-id="q1"')) || '';
+        expect(zeroCard).not.toContain('queue-key'); // zero-state shows nothing
+        expect(html).toContain('queue-key'); // the tuned card gets a chip
+        expect(html).toContain('Key −2');
+    });
+
+    it('opens the song-actions sheet when the card body is tapped', async () => {
         const page = bootPitch(async () => response(200, liveStatus()));
         await settle();
 
-        const list = page.nodes.get('queue-list')!;
-        expect(list.innerHTML).toContain('queue-pitch-down');
-        expect(list.innerHTML).toContain('queue-pitch-up');
-        expect(list.innerHTML).toContain('Key: 0 semitones');
-        expect(list.innerHTML).toContain('data-pitch-item-id="q1"');
+        const main = new FakeNode();
+        main.tagName = 'button';
+        main.classList.add('queue-main');
+        main.dataset.itemId = 'q1';
+        page.nodes.get('queue-list')!.dispatch('click', { target: main });
+
+        expect(page.nodes.get('song-actions-title')!.textContent).toBe('Queued Song');
+        expect(page.nodes.get('queue-item-remove')!.hidden).toBe(false);
     });
 
-    it('sends pending-entry pitch writes from the queue card editor', async () => {
+    function openQueueSheet(page: ReturnType<typeof boot>, itemId = 'q1') {
+        const more = new FakeNode();
+        more.tagName = 'button';
+        more.classList.add('secondary', 'queue-more');
+        more.dataset.itemId = itemId;
+        page.nodes.get('queue-list')!.dispatch('click', { target: more });
+    }
+
+    it('opens the sheet with queue actions and keeps Move up disabled at the top', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ queue: [
+            { itemId: 'q1', videoId: 'queued', title: 'First Song', pitchSemitones: 0 },
+            { itemId: 'q2', videoId: 'queued2', title: 'Second Song', pitchSemitones: 0 },
+        ] })));
+        await settle();
+
+        openQueueSheet(page, 'q1');
+        expect(page.nodes.get('song-actions-title')!.textContent).toBe('First Song');
+        expect(page.nodes.get('queue-item-play')!.hidden).toBe(false);
+        expect(page.nodes.get('queue-item-up')!.hidden).toBe(false);
+        expect(page.nodes.get('queue-item-up')!.disabled).toBe(true);
+        expect(page.nodes.get('queue-item-up')!.getAttribute('aria-label')).toMatch(/top of the queue/i);
+        expect(page.nodes.get('queue-item-down')!.disabled).toBe(false);
+        expect(page.nodes.get('queue-item-remove')!.hidden).toBe(false);
+        expect(page.nodes.get('queue-item-pitch')!.hidden).toBe(false);
+
+        page.nodes.get('queue-item-up')!.dispatch('click');
+        await settle();
+        // Disabled at the top: the sheet stays open and the inline reason explains why.
+        expect(page.nodes.get('song-actions')!.hidden).toBe(false);
+        expect(page.nodes.get('queue-item-status')!.hidden).toBe(false);
+        expect(page.nodes.get('queue-item-status')!.textContent).toMatch(/top of the queue/i);
+    });
+
+    it('sends /queue/move and /queue/remove from the sheet for a mid-queue item', async () => {
+        const bodies: Array<{ path: string, body: unknown }> = [];
+        const page = bootPitch(async (path, init) => {
+            if (path !== '/status') bodies.push({ path, body: JSON.parse(String(init?.body)) });
+            return response(200, liveStatus({ queue: [
+                { itemId: 'q1', videoId: 'queued', title: 'First Song', pitchSemitones: 0 },
+                { itemId: 'q2', videoId: 'queued2', title: 'Second Song', pitchSemitones: 0 },
+            ] }));
+        });
+        await settle();
+
+        openQueueSheet(page, 'q2');
+        page.nodes.get('queue-item-up')!.dispatch('click');
+        await settle();
+        expect(bodies).toContainEqual({ path: '/queue/move', body: { itemId: 'q2', position: 0 } });
+
+        openQueueSheet(page, 'q2');
+        page.nodes.get('queue-item-remove')!.dispatch('click');
+        await settle();
+        expect(bodies).toContainEqual({ path: '/queue/remove', body: { itemId: 'q2' } });
+    });
+
+    it('renders the key stepper in the sheet with clamped bounds and reasons', async () => {
+        const page = bootPitch(async () => response(200, liveStatus({ queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 6 }] })));
+        await settle();
+
+        openQueueSheet(page);
+        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 6 semitones');
+        expect(page.nodes.get('queue-item-pitch-up')!.disabled).toBe(true);
+        expect(page.nodes.get('queue-item-pitch-up')!.getAttribute('aria-label')).toMatch(/highest key/i);
+        expect(page.nodes.get('queue-item-status')!.textContent).toMatch(/highest key/i);
+    });
+
+    it('sends pending-entry pitch writes from the sheet key stepper', async () => {
         const bodies: Array<unknown> = [];
         let acceptedQueuePitch = 0;
         const page = bootPitch(async (path, init) => {
@@ -546,26 +629,12 @@ describe('guest pitch controls', () => {
         });
         await settle();
 
-        const list = page.nodes.get('queue-list')!;
-        expect(list.innerHTML).toContain('Key: 0 semitones');
-        const up = new FakeNode();
-        up.tagName = 'button';
-        up.classList.add('secondary', 'queue-pitch-up');
-        up.dataset.pitchItemId = 'q1';
-        list.dispatch('click', { target: up });
+        openQueueSheet(page);
+        expect(page.nodes.get('queue-item-pitch-value')!.textContent).toBe('Key: 0 semitones');
+        page.nodes.get('queue-item-pitch-up')!.dispatch('click');
         await settle();
 
         expect(bodies).toContainEqual({ itemId: 'q1', pitchSemitones: 1 });
-    });
-
-    it('disables the pending entry editor at the bounds and shows the limit reason', async () => {
-        const page = bootPitch(async () => response(200, liveStatus({ queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 6 }] })));
-        await settle();
-
-        const list = page.nodes.get('queue-list')!;
-        expect(list.innerHTML).toContain('Key: 6 semitones');
-        expect(list.innerHTML).toMatch(/data-pitch-max="true"|disabled/);
-        expect(list.innerHTML).toMatch(/highest key|\+6/i);
     });
 
     it('never rolls the display back when an older pitch response lands after a newer write', async () => {

@@ -72,9 +72,9 @@ describe('guest UI page', () => {
         expect(html).toContain('/control/fullscreen');
         expect(html).toContain('/queue/remove');          // queue remove button
         expect(html).toContain('/queue/move');            // queue move up/down buttons
-        expect(html).toContain('queue-remove');           // button markers
-        expect(html).toContain('queue-up');
-        expect(html).toContain('queue-down');
+        expect(html).toContain('queue-item-remove');      // sheet action markers
+        expect(html).toContain('queue-item-up');
+        expect(html).toContain('queue-item-down');
         expect(html).toContain('song-actions');
         expect(html).toContain('action-add');
         expect(html).toContain('action-next');
@@ -127,10 +127,40 @@ describe('guest UI page', () => {
         expect(html).toContain('/control/pitch');
         expect(html).toContain('Key: ');
         expect(html).toContain('semitones');
-        expect(html).toContain('queue-pitch-down');
-        expect(html).toContain('queue-pitch-up');
-        expect(html).toContain('data-pitch-item-id');
+        expect(html).toContain('queue-item-pitch-down');
+        expect(html).toContain('queue-item-pitch-up');
         expect(html).toContain('pitchSemitones'); // status dedup includes canonical field
+    });
+
+    it('renders the simplified one-button queue card with a conditional key chip', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+
+        expect(html).not.toContain('.queue-actions');
+        expect(html).not.toContain('queue-pitch-down');
+        expect(html).toContain('class="secondary queue-more"');
+        expect(html).toContain('class="queue-main"');
+        expect(html).toContain('queue-key');
+        expect(html).toContain("queue-key\">Key '+signedPitch(item.pitchSemitones)");
+        expect(html).toContain("Number(item.pitchSemitones||0)===0?'':'");
+        expect(html).toContain('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+');
+        expect(html).toContain('.queue-more { width:44px; min-width:44px;');
+    });
+
+    it('wires queue item actions into the song-actions sheet', async () => {
+        const plane = await start();
+        const html = await (await fetch(`${plane.url}/`)).text();
+
+        expect(html).toContain('id="queue-item-play"');
+        expect(html).toContain('id="queue-item-up"');
+        expect(html).toContain('id="queue-item-down"');
+        expect(html).toContain('id="queue-item-remove"');
+        expect(html).toContain('id="queue-item-pitch"');
+        expect(html).toContain('Already at the top of the queue');
+        expect(html).toContain('Already at the lowest key (−6)');
+        expect(html).toContain("queueItemAction('/queue/move',{itemId:item.itemId,position:index-1}");
+        expect(html).toContain("queueItemAction('/queue/remove',{itemId:item.itemId}");
+        expect(html).toContain("pitchWrite(item.itemId,pending,epoch)");
     });
 
     it('serves the status worker at GET /guest-worker.js without a token', async () => {
@@ -147,22 +177,17 @@ describe('guest UI page', () => {
         expect(script).not.toContain('test-token');        // no token baked into the script
     });
 
-    it('gives mobile queue metadata a full-width row above accessible actions', async () => {
+    it('gives mobile queue metadata a full-width row beside the sheet button', async () => {
         const plane = await start();
         const html = await (await fetch(`${plane.url}/`)).text();
 
-        expect(html).toContain('.queued { display:grid; grid-template-columns:2rem minmax(0,1fr);');
-        expect(html).toContain('.queue-actions { grid-column:2; display:grid; grid-template-columns:repeat(5,minmax(44px,1fr));');
-        expect(html).toContain('.queue-actions button { width:100%; min-width:44px; min-height:44px;');
+        expect(html).toContain('.queued { display:grid; grid-template-columns:2rem minmax(0,1fr) 44px;');
         expect(html).toContain('.queued .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }');
         expect(html).toContain('class="sub queue-source"');
         expect(html).toContain('class="sub queue-requester"');
         expect(html).toContain("item.channel,item.duration].filter(Boolean).map(esc).join(' · ')");
         expect(html).toContain("item.requestedBy?'Requested by '+item.requestedBy:''");
-        expect(html).toContain('aria-label="Play '+"'"+'+esc(item.title||item.videoId)+'+"'"+' now"');
-        expect(html).toContain('queue-up');
-        expect(html).toContain('queue-down');
-        expect(html).toContain('queue-remove');
+        expect(html).toContain('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+');
     });
 
     it('exposes the YouTube preview link, wrapping result rows, and search affordances', async () => {
