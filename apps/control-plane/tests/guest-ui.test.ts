@@ -87,6 +87,10 @@ describe('guest UI page', () => {
         expect(html).toContain('/queue/play-now');
         expect(html).toContain('/suggest?q=');
         expect(html).toContain('search-suggestions');
+        // QA fix: suggestions panel sits inset and below the input so the
+        // panel's rounded corners never collide with the field's focus outline.
+        expect(html).toContain('.search-suggestions { position:absolute; left:.5rem; right:.5rem; top:3.65rem;');
+        expect(html).toContain('border:1px solid #3f3f3f; border-radius:.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }');
         expect(html).toContain('karaoke-recent-searches');
         expect(html).toContain('bottom-nav');
         expect(html).toContain('nav-search');

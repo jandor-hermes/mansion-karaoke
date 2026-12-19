@@ -49,7 +49,7 @@ export function guestPage(roomId: string): string {
   @keyframes spin { to { transform:rotate(360deg); } }
   .count { color:var(--muted); font-size:.8rem; }
   .search-wrap { position:sticky; top:calc(6.8rem + env(safe-area-inset-top)); z-index:4; background:var(--bg); padding:.2rem 0 .65rem; }
-  .search-suggestions { position:absolute; left:0; right:0; top:3.4rem; display:grid; background:var(--raised); border-radius:.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }
+  .search-suggestions { position:absolute; left:.5rem; right:.5rem; top:3.65rem; display:grid; background:var(--raised); border:1px solid #3f3f3f; border-radius:.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }
   .search-suggestions:empty { display:none; }
   .suggestion { text-align:left; color:var(--text); background:var(--raised); padding:.75rem 1rem; border-bottom:1px solid #383838; }
   .suggest-label { padding:.6rem .9rem .15rem; color:var(--muted); font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
