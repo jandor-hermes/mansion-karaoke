@@ -1,14 +1,15 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
-import { networkInterfaces } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { itemIdSchema, pitchSemitonesValueSchema, videoIdSchema, playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src/index.js';
 import { createUnavailableSearchAdapter, type SearchAdapter } from './search.js';
 import { guestPage, guestWorker } from './guest-ui.js';
 import { chooseInsertionIndex, chooseNextIndex, normalizeSinger, playOrder, type Placement, type SchedulerState, type SchedulingItem } from './auto-kj.js';
 import { songSeconds } from './song-duration.js';
-import { homedir } from 'node:os';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join, dirname } from 'node:path';
+import { readAutoKjSetting, saveAutoKjSetting } from './auto-kj-setting.js';
+import { isAllowedOrigin, lanIPv4Addresses, resolveBindAddress } from './network.js';
+
+export { autoKjStartupDefault, defaultAutoKjStateFile } from './auto-kj-setting.js';
+export { isAllowedOrigin, lanIPv4Addresses, resolveBindAddress } from './network.js';
 
 /** The player polls about every second; silence this long means it is gone. */
 const PLAYER_SILENCE_MS = 10_000;
@@ -50,16 +51,6 @@ type Options = {
     checkOnline?: () => Promise<boolean>;
 };
 
-/** Default persisted-state path for the Auto-KJ host toggle (owner-owned home directory). */
-export function defaultAutoKjStateFile(env: Record<string, string | undefined>): string | undefined {
-    if (env.KARAOKE_AUTO_KJ_STATE_FILE === '') return undefined;
-    return env.KARAOKE_AUTO_KJ_STATE_FILE ?? join(homedir(), '.karaoke', 'auto-kj.json');
-}
-
-export function autoKjStartupDefault(env: Record<string, string | undefined>): boolean {
-    return (env.KARAOKE_AUTO_KJ ?? '').trim().toLowerCase() !== 'off';
-}
-
 const queueMetadataFields = ['title', 'channel', 'duration', 'thumbnail', 'requestedBy'] as const;
 
 function parseQueueItem(value: unknown): QueueItem | null {
@@ -73,51 +64,6 @@ function parseQueueItem(value: unknown): QueueItem | null {
         if (typeof candidate[field] === 'string') item[field] = candidate[field];
     }
     return item;
-}
-
-/** True for private IPv4 hostnames like 192.168.4.31 or 10.0.0.5 (no port validation). */
-function isPrivateIpv4Hostname(hostname: string): boolean {
-    const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(hostname);
-    if (!match) return false;
-    const octets = match.slice(1).map(Number);
-    if (octets.some((octet) => octet < 0 || octet > 255)) return false;
-    const [first, second] = octets as [number, number, number, number];
-    return first === 192 && second === 168
-        || first === 10
-        || first === 172 && second >= 16 && second <= 31
-        || first === 127;
-}
-
-/** CORS policy: the Firefox extension origin plus same-LAN http origins.
- * The guest page is served by this server itself, so phone browsers on the
- * Wi-Fi get an allowed Origin while arbitrary https/public sites stay out. */
-export function isAllowedOrigin(origin: string | undefined): boolean {
-    if (!origin) return false;
-    if (origin.startsWith('moz-extension://')) return true;
-    try {
-        const parsed = new URL(origin);
-        if (parsed.protocol !== 'http:') return false;
-        return parsed.hostname === 'localhost' || isPrivateIpv4Hostname(parsed.hostname);
-    } catch {
-        return false;
-    }
-}
-
-/** Bind host: defaults to all interfaces so phones on the LAN can load the
- * guest page; set KARAOKE_BIND=127.0.0.1 to go back to loopback-only. */
-export function resolveBindAddress(env: Record<string, string | undefined>): string {
-    return env.KARAOKE_BIND ?? '0.0.0.0';
-}
-
-/** LAN IPv4 addresses of this host, for printing at startup. */
-export function lanIPv4Addresses(): string[] {
-    const addresses: string[] = [];
-    for (const entries of Object.values(networkInterfaces())) {
-        for (const entry of entries ?? []) {
-            if (entry.family === 'IPv4' && isPrivateIpv4Hostname(entry.address) && !entry.address.startsWith('127.')) addresses.push(entry.address);
-        }
-    }
-    return [...new Set(addresses)];
 }
 
 export function createControlPlane(options: Options): ControlPlane {
@@ -170,21 +116,6 @@ export function createControlPlane(options: Options): ControlPlane {
         const entry = scheduling.get(item.itemId);
         return { ...item, placement: entry?.placement ?? 'auto' };
     };
-    const readAutoKjState = async () => {
-        if (!autoKjStateFile) return;
-        try {
-            const value = JSON.parse(await readFile(autoKjStateFile, 'utf8')) as { enabled?: unknown };
-            if (typeof value.enabled === 'boolean') autoKjEnabled = value.enabled;
-        } catch { /* missing or unreadable state falls back to the startup default */ }
-    };
-    const persistAutoKjState = async () => {
-        if (!autoKjStateFile) return;
-        try {
-            await mkdir(dirname(autoKjStateFile), { recursive: true });
-            await writeFile(autoKjStateFile, JSON.stringify({ enabled: autoKjEnabled }), { mode: 0o600 });
-        } catch { /* non-fatal: the runtime toggle stays effective for this session */ }
-    };
-    void readAutoKjState();
     const refreshLoadingDeadline = () => {
         if (loadingDeadline && activeCommand?.commandId === loadingDeadline.commandId && playback.state === 'loading' && now() >= loadingDeadline.at) {
             playback.state = 'error';
@@ -469,7 +400,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 if (typeof value.enabled !== 'boolean') return send(response, 400, { error: 'enabled must be a boolean' });
                 if (value.enabled !== autoKjEnabled) {
                     autoKjEnabled = value.enabled;
-                    await persistAutoKjState();
+                    if (autoKjStateFile) await saveAutoKjSetting(autoKjStateFile, () => autoKjEnabled);
                     console.log('[control-plane]', 'auto-kj', autoKjEnabled ? 'enabled' : 'disabled', '(host toggle)');
                 }
                 return send(response, 200, { autoKj: { enabled: autoKjEnabled } });
@@ -495,8 +426,10 @@ export function createControlPlane(options: Options): ControlPlane {
     return {
         get url() { return url; },
         get bind() { return bind; },
-        listen(port) {
-            return readAutoKjState().then(() => new Promise((resolve, reject) => {
+        async listen(port) {
+            const savedAutoKj = autoKjStateFile && await readAutoKjSetting(autoKjStateFile);
+            if (typeof savedAutoKj === 'boolean') autoKjEnabled = savedAutoKj;
+            return new Promise((resolve, reject) => {
                 server = createServer((request, response) => void handler(request, response));
                 server.once('error', (error) => {
                     server = undefined;
@@ -508,7 +441,7 @@ export function createControlPlane(options: Options): ControlPlane {
                     url = `http://127.0.0.1:${actual}`;
                     resolve();
                 });
-            }));
+            });
         },
         close() { return new Promise((resolve, reject) => { if (!server) return resolve(); server.close((error) => error ? reject(error) : resolve()); }); },
     };
