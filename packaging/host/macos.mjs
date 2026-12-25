@@ -72,9 +72,9 @@ export async function assemble(context) {
   for (const file of ['LICENSE', 'NOTICE.md']) copyFileSync(join(context.root, file), join(resources, file));
 
   // The executable is the bundle's only program, so signing the bundle signs everything; --deep has
-  // nothing to add. --force replaces Bun's own signature, whose last page hash is wrong in 1.3.13
-  // (oven-sh/bun#39837). Bun's JIT entitlements only matter with the hardened runtime, which
-  // ad-hoc signing leaves off; notarizing later needs `--options runtime` plus those entitlements.
+  // nothing to add. --force replaces Bun's own signature, which covers only the executable. Bun's
+  // JIT entitlements only matter with the hardened runtime, which ad-hoc signing leaves off;
+  // notarizing later needs `--options runtime` plus those entitlements.
   await context.run('codesign', ['--force', '--sign', '-', app]);
   await context.run('codesign', ['--verify', '--strict', '--verbose=2', app]);
   await context.run('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', app, archive]);

@@ -6,7 +6,7 @@ if [[ -d "$HOME/.bun/bin" ]]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUN_VERSION="1.3.13"
+BUN_VERSION="1.4.5"
 STATE_DIR="$ROOT/.karaoke"
 TOKEN_FILE="$STATE_DIR/party-token"
 SERVER="$ROOT/apps/control-plane/src/server.ts"

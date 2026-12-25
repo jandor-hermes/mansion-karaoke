@@ -8,7 +8,7 @@ const EXECUTABLE = 'Mansion Karaoke.exe';
 const SUBSYSTEM_GUI = 2;
 const SUBSYSTEM_CONSOLE = 3;
 
-/** Bun 1.3 rejects every --windows-* flag unless it is itself running on Windows. */
+/** Bun rejects every --windows-* flag unless it is itself running on Windows. */
 export function windowsFlags(context, platform = process.platform) {
   if (platform !== 'win32') return [];
   const numbers = context.version.split(/[-+]/)[0].split('.');

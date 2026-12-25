@@ -56,7 +56,7 @@ test('prepare installs from the repository without rewriting its lockfile', () =
   for (const command of ['bun', 'node']) {
     const target = path.join(bin, command);
     writeFileSync(target, command === 'bun'
-      ? `#!/bin/sh\nif [ "$1" = "--version" ]; then printf '1.3.13\\n'; exit 0; fi\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`
+      ? `#!/bin/sh\nif [ "$1" = "--version" ]; then printf '1.4.5\\n'; exit 0; fi\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`
       : `#!/bin/sh\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`);
     chmodSync(target, 0o755);
   }
