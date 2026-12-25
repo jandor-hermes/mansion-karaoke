@@ -18,6 +18,23 @@ The service binds `0.0.0.0` (all interfaces) so phones on the same Wi-Fi can loa
 
 Every API request except `GET /` requires `Authorization: Bearer <KARAOKE_TOKEN>`.
 
+## All-in-one app
+
+`src/host/main.ts` is the entry point of the packaged app for Linux, Windows and macOS. It runs this controller together with a private copy of Firefox and the player extension. [Build it](../../README.md#build-the-all-in-one-app) with `bun run host:build`; differences between operating systems live in `src/host/platform/`.
+
+These environment variables apply to the packaged app only:
+
+| Variable | Effect |
+| --- | --- |
+| `KARAOKE_LAN_ADDRESS` | LAN IPv4 address to put in the join QR code. Ignored unless this computer has that address. By default the app uses the address of its internet connection. |
+| `MANSION_STATE_DIR` | Folder for the private Firefox, its profile, the party token and `host.log` |
+| `MANSION_EXTENSION_DIR` | Built extension to load instead of the packaged one |
+| `MANSION_FIREFOX` | Firefox executable to run instead of downloading one |
+| `MANSION_HEADLESS=1` | Run Firefox without a window |
+| `MANSION_SMOKE=1` | Exit successfully once the player connects |
+
+`PORT` (default 3010) and `KARAOKE_AUTO_KJ=off` work here too. If the port is taken, the app picks another.
+
 ## Guest UI (phones)
 
 Open `http://<Mac-LAN-IP>:3010/` on a phone on the same Wi-Fi (the exact URL is printed at startup, e.g. `http://192.168.4.31:3010/`). The page is a single static HTML+JS file served by the control plane — dark party styling, big touch targets, no framework or build step. On first load it asks for a display name and shows the party token as ordinary text for easy entry, then stores both in that phone browser's `localStorage` (the token remains a shared party secret, not a personal credential). New queue items carry the display name as `requestedBy`, which appears in Now Playing, Queue, and History; guests can edit their name or token through Profile. It supports search, a Now playing + queue view polled from `GET /status` every 2.5 s, and pause/resume, skip, volume ±0.25, and fullscreen control buttons. Each queued card has `↑`/`↓` buttons (move up/down via `POST /queue/move`) and a `✕` button (remove via `POST /queue/remove`); the currently playing card has no such buttons.

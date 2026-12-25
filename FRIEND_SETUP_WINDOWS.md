@@ -36,9 +36,18 @@ A page in your browser shows progress while the app downloads its own copy of Fi
 
 The karaoke window then opens. Firefox shows Mozilla's terms once; read and accept them to continue. When the QR code appears, guests can scan it to join and add songs.
 
+## During the party
+
+Keep the computer plugged in with its lid open. To stop it sleeping, search the Start menu for **Power & sleep settings** and set the plugged-in screen and sleep times to **Never**. Restore your usual settings afterward.
+
 ## Ending the party
 
 Close the karaoke (Firefox) window. This ends the party and clears the queue.
+
+## If something goes wrong
+
+- **A phone cannot open the page:** check that it is on the same Wi-Fi (not a guest network) and repeat step 4. A VPN on the computer can make the QR code show the wrong address; disconnect it if you are allowed to, then reopen the app.
+- **Anything else:** close the karaoke window and open the app again. If it keeps failing, paste `%LOCALAPPDATA%\Mansion Karaoke` into File Explorer's address bar and send `host.log` to the person who gave you the app.
 
 ## Removing the app
 

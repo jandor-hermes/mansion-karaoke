@@ -40,9 +40,11 @@ The source workflow is a single shell script that runs unmodified in Bash on bot
 Prerequisites:
 
 - **Bun** exactly **1.3.13** — install from <https://bun.sh>. The launcher looks for it in `~/.bun/bin` and rejects other versions.
-- **Node.js** 18 or newer (the launcher tests use `node --test`, and the control plane and Firefox extension build with plain `node`).
+- **Node.js** 22.2 or newer (builds and launcher tests run with plain `node`, and packaging the all-in-one app needs a recent version).
 - **openssl** — used to generate the random party token on first run.
 - **Firefox** — required to load the player extension and actually play songs.
+
+`.tool-versions` pins tested Bun and Node.js versions. If you use [asdf](https://asdf-vm.com) with its `bun` and `nodejs` plugins, `asdf install` sets up both.
 
 Clone and run:
 
@@ -60,7 +62,7 @@ To play a song you must load the player extension once:
 2. Open the **Mansion Karaoke Firefox Player** toolbar button, enter the controller URL and party token printed by the launcher, then **Save & start**.
 3. Put Firefox on the TV; guests on the same Wi-Fi scan the on-screen QR (or open the printed LAN URL) to search and queue songs.
 
-The flow is intentionally Unix: `karaoke-dev.sh` is Bash and runs unchanged on macOS and Linux. Windows is not a supported source-workflow target; the planned Windows build is a standalone packaged app, not a development environment.
+The flow is intentionally Unix: `karaoke-dev.sh` is Bash and runs unchanged on macOS and Linux. Windows is not a supported source-workflow target; the Windows build is the packaged [all-in-one app](#build-the-all-in-one-app), not a development environment.
 
 ## Developer commands
 
@@ -80,6 +82,9 @@ bun run karaoke:dev:test
 # Build and test the self-contained Mac app
 bun run macos:build
 bun run macos:test
+
+# Test the all-in-one app's packaging
+bun run host:test
 
 # Firefox checks
 bun run firefox:test
@@ -104,14 +109,20 @@ The controller binds to the local network during a session. Anyone with the disp
 
 ## Current limitations
 
-- The temporary Firefox extension must be loaded again after Firefox restarts.
-- The temporary extension must also be reloaded after an app update, because the generated extension files change.
+All versions:
+
 - Queue state is in memory and is cleared when the controller stops.
 - YouTube may show ads or videos that are unavailable, restricted, or removed. Use **Skip** to recover to the next queue item; retrying may require searching for another upload.
-- App updates are manual downloads from GitHub Releases.
-- Firefox is the supported player browser; install it from the [official Firefox download page](https://www.mozilla.org/firefox/new/).
-- The private beta is honest developer-preview software: it is ad-hoc signed, not Developer ID signed, and not notarized, so it requires a one-time Gatekeeper override.
+- Firefox is the only supported player browser.
 - YouTube page changes may require compatibility maintenance.
+- App updates are manual downloads.
+- The packaged apps are developer previews. The Mac apps are ad-hoc signed and not notarized, so macOS needs a Gatekeeper override. The Windows app is unsigned, so SmartScreen may warn about it.
+
+Mac app (private beta) and source workflow only; the all-in-one app handles these itself:
+
+- Firefox must be installed separately, from the [official Firefox download page](https://www.mozilla.org/firefox/new/).
+- The temporary Firefox extension must be loaded again after Firefox restarts.
+- The temporary extension must also be reloaded after an update, because the generated extension files change.
 
 ## Project layout
 
@@ -123,7 +134,10 @@ scripts/karaoke-dev.sh              developer setup and launcher (macOS + Linux)
 packaging/macos/                    native launcher and app bundle builder
 apps/control-plane/src/host/        all-in-one app: private Firefox, setup and shutdown
 packaging/host/                     all-in-one app packages for each system
-FRIEND_SETUP.md                     shareable Mac host walkthrough
+FRIEND_SETUP.md                     host guide for the Mac app (private beta)
+FRIEND_SETUP_LINUX.md               host guide for the all-in-one app on Linux
+FRIEND_SETUP_MACOS.md               host guide for the all-in-one app on macOS
+FRIEND_SETUP_WINDOWS.md             host guide for the all-in-one app on Windows
 NOTICE.md                           upstream attribution and license notice
 ```
 
