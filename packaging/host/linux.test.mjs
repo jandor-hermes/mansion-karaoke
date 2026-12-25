@@ -8,11 +8,14 @@ import { assemble } from './linux.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const name = 'Mansion-Karaoke-9.8.7-Linux-x64';
+// The package is built and installed with Unix tools and file permissions, which Windows lacks.
+const unixOnly = { skip: process.platform === 'win32' };
 let scratch;
 let archive;
 let unpacked;
 
 before(async () => {
+  if (unixOnly.skip) return;
   // A Mac's temp folder is behind a symlink, which install.sh resolves.
   scratch = realpathSync(mkdtempSync(join(tmpdir(), 'karaoke-linux-')));
   const outputDir = join(scratch, 'output dir');
@@ -29,7 +32,9 @@ before(async () => {
   execFileSync('tar', ['-xzf', archive, '-C', scratch]);
   unpacked = join(scratch, name);
 });
-after(() => rmSync(scratch, { recursive: true, force: true }));
+after(() => {
+  if (scratch) rmSync(scratch, { recursive: true, force: true });
+});
 
 function script(folder, file, extraEnv = {}) {
   const env = { PATH: process.env.PATH, HOME: join(scratch, 'home'), ...extraEnv };
@@ -43,7 +48,7 @@ function program(entry) {
   return value.slice(1, -1).replace(/\\(["`$\\])/g, '$1');
 }
 
-test('archive holds one folder with everything the app needs', () => {
+test('archive holds one folder with everything the app needs', unixOnly, () => {
   assert.equal(basename(archive), `${name}.tar.gz`);
   const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n');
   assert.ok(listing.every((path) => path.startsWith(`${name}/`)));
@@ -57,7 +62,7 @@ test('archive holds one folder with everything the app needs', () => {
   }
 });
 
-test('install.sh writes a launchable entry from an awkward folder', () => {
+test('install.sh writes a launchable entry from an awkward folder', unixOnly, () => {
   const folder = join(scratch, 'My "Party" $HOME `x` back\\slash');
   cpSync(unpacked, folder, { recursive: true });
   const result = script(folder, 'install.sh');
@@ -74,7 +79,7 @@ test('install.sh writes a launchable entry from an awkward folder', () => {
   if (!validator.error) assert.equal(validator.status, 0, validator.stdout + validator.stderr);
 });
 
-test('uninstall.sh removes the entry but keeps and names the state folder', () => {
+test('uninstall.sh removes the entry but keeps and names the state folder', unixOnly, () => {
   const data = join(scratch, 'xdg data');
   const state = join(data, 'mansion-karaoke');
   mkdirSync(state, { recursive: true });
@@ -91,7 +96,7 @@ test('uninstall.sh removes the entry but keeps and names the state folder', () =
   assert.match(script(unpacked, 'uninstall.sh', env).stdout, /was not in your app menu/);
 });
 
-test('install.sh refuses sudo and paths launchers cannot handle', () => {
+test('install.sh refuses sudo and paths launchers cannot handle', unixOnly, () => {
   assert.equal(script(unpacked, 'install.sh', { SUDO_USER: 'sam' }).status, 1);
   for (const name of ['a=b', '100%']) {
     const folder = join(scratch, name);

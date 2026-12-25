@@ -46,7 +46,8 @@ test('bundle layout matches what the host looks for', () => {
   const contents = join(app, 'Contents');
   assert.deepEqual(readdirSync(contents).filter((name) => name !== '_CodeSignature').sort(), ['Info.plist', 'MacOS', 'Resources']);
   assert.deepEqual(readdirSync(join(contents, 'MacOS')), ['Mansion Karaoke']);
-  assert.equal(statSync(join(contents, 'MacOS/Mansion Karaoke')).mode & 0o777, 0o755);
+  // Windows has no executable permission to check.
+  if (process.platform !== 'win32') assert.equal(statSync(join(contents, 'MacOS/Mansion Karaoke')).mode & 0o777, 0o755);
   assert.deepEqual(readdirSync(join(contents, 'Resources')).sort(), ['AppIcon.icns', 'LICENSE', 'NOTICE.md', 'firefox-extension']);
   assert.ok(existsSync(join(contents, 'Resources/firefox-extension/manifest.json')));
 });
