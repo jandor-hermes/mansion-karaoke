@@ -6275,6 +6275,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       }
       element.addEventListener("timeupdate", () => {
         renderOverlay();
+        if (!retired && !armed && !session?.paused && !element.paused && element.currentTime > 0) report("playing", element);
         if (!retired && armed && Number.isFinite(element.duration) && element.duration > 0 && element.duration - element.currentTime <= 0.75 && !element.paused) {
           report("ended", element, { nearEnd: true });
           if (retired) element.pause();

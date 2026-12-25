@@ -144,6 +144,9 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         // while the expected video and generation are still verifiable.
         element.addEventListener('timeupdate', () => {
             renderOverlay();
+            // With autoplay allowed, YouTube can start before this script binds,
+            // so the one-shot `playing` event is missed. Progress proves playback.
+            if (!retired && !armed && !session?.paused && !element.paused && element.currentTime > 0) report('playing', element);
             if (!retired && armed && Number.isFinite(element.duration) && element.duration > 0
                 && element.duration - element.currentTime <= .75 && !element.paused) {
                 report('ended', element, { nearEnd: true });
