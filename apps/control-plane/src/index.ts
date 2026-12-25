@@ -176,7 +176,7 @@ export function createControlPlane(options: Options): ControlPlane {
     const refreshLoadingDeadline = () => {
         if (loadingDeadline && activeCommand?.commandId === loadingDeadline.commandId && playback.state === 'loading' && now() >= loadingDeadline.at) {
             playback.state = 'error';
-            playback.error = 'Playback is still loading after 30 seconds. Check Firefox, autoplay permissions, ads, or press Skip.';
+            playback.error = 'Still loading after 30 seconds — an ad may be playing on the TV.';
         }
     };
     const joinUrl = () => {

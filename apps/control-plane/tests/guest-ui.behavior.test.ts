@@ -149,12 +149,12 @@ describe('guest UI resilience', () => {
         page.timers[0]!();
         await settle();
         expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/connected/i);
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
         // The periodic retry remains active after recovery; a subsequent successful
         // refresh keeps the authoritative connected state.
         page.timers[0]!();
         await settle();
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/connected/i);
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
     });
 
     it('takes the player connection from the controller, whatever the phone clock says', async () => {
@@ -184,16 +184,16 @@ describe('guest UI resilience', () => {
         }
     });
 
-    it('distinguishes extension connection from loading playback and gives Skip guidance for player errors', async () => {
+    it('tells guests a song is loading without player jargon, and suggests Skip for errors', async () => {
         const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'loading', error: null as string | null, connected: true, volume: .75 } };
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async () => response(200, status),
         });
         await settle();
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/extension connected/i);
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/playback.*not observed|skip/i);
-        expect(page.nodes.get('control-status')!.textContent).not.toBe('Player connected. Controls reflect the TV.');
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('<span>Loading…</span>');
+        expect(page.nodes.get('hero-state')!.textContent).toBe('Loading…');
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
 
         status.playback.state = 'error';
         status.playback.error = 'Video unavailable';

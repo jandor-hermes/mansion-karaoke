@@ -181,7 +181,7 @@ describe('guest UI page', () => {
         expect(html).toContain("$('hero-state').textContent=nowState;");
         expect(html).toContain("nowState='Playing';");
         expect(html).toContain("nowState='Paused';");
-        expect(html).toContain("nowState='Connecting…';");
+        expect(html).toContain("nowState='Loading…';");
         // The header now-strip keeps the full detail line (meta lives there).
         expect(html).toContain("'Now playing · '+itemDetails(current)");
         expect(html).toContain("'Paused · '+itemDetails(current)");
