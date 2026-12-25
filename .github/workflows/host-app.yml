@@ -115,7 +115,7 @@ jobs:
         run: |
           cd dist
           sha256sum Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz > checksums.txt
-          # The setup guides have people check each download against its .sha256 file.
+          # The README tells people how to check a download against its .sha256 file.
           assets=(Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz Mansion-Karaoke-*.sha256 checksums.txt)
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" "${assets[@]}" \

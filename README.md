@@ -19,6 +19,8 @@ Once a release includes the app, download it from [GitHub Releases](https://gith
 - [Windows](FRIEND_SETUP_WINDOWS.md) 10 or 11 (x64)
 - [Mac](FRIEND_SETUP_MACOS.md), macOS 13 or newer (Apple Silicon or Intel)
 
+To check a download, get the `.sha256` file next to it and run `sha256sum -c <file>.sha256` (`shasum -a 256 -c` on a Mac), or compare it with `Get-FileHash` in PowerShell.
+
 The host needs an internet connection. The TV/player page displays a QR code; guest phones on the same Wi-Fi scan it to join.
 
 ## Build the all-in-one app

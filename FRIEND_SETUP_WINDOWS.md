@@ -1,54 +1,29 @@
 # Mansion Karaoke: Windows setup
 
-For 64-bit Intel or AMD computers with Windows 10 or 11. You need nothing else installed. Guests need only a phone on the same Wi-Fi.
+For Windows 10 or 11 on a 64-bit Intel or AMD computer. Set it up before party day; guests need only a phone on the same Wi-Fi.
 
-## 1. Download and check
+## Install
 
-From the project's [GitHub Releases](https://github.com/jandor-hermes/mansion-karaoke/releases) page, download `Mansion-Karaoke-<version>-Windows-x64.zip` and the `.zip.sha256` file next to it. Then open **PowerShell** and run this, with the real version number:
+1. Download the **Windows-x64.zip** file from the [latest release](https://github.com/jandor-hermes/mansion-karaoke/releases/latest).
+2. Right-click it, choose **Extract All…**, and open **Mansion Karaoke.exe** in the extracted folder.
+3. If Windows says it **protected your PC**, choose **More info → Run anyway**. This appears because the app is not signed; only do it for a copy from the link above.
+4. If Windows Firewall asks, allow **Private networks** only. This lets guests' phones connect.
 
-```powershell
-cd "$HOME\Downloads"
-$zip = "Mansion-Karaoke-<version>-Windows-x64.zip"
-(Get-FileHash $zip).Hash -eq (-split (Get-Content "$zip.sha256"))[0]
-```
+The first launch downloads a private copy of Firefox (about 95 MB); your own browser is not changed. Accept Firefox's terms when they appear. When you see the QR code, you are ready.
 
-It must print `True`. If it does not, delete both files and tell the person who sent you the link.
+## Party
 
-## 2. Extract
+- Put the karaoke window on the TV and press **F11** for fullscreen.
+- Guests scan the QR code to add songs. Press **Skip** if a video will not play.
+- Keep the computer plugged in, with its lid open and sleep turned off.
+- **Closing the karaoke window ends the party and clears the queue.**
 
-Right-click the ZIP, choose **Extract All…**, and pick a normal folder such as `Documents`. Do not run the app from inside the ZIP, and keep the files in the extracted `Mansion Karaoke` folder together.
-
-## 3. Open the app
-
-Open `Mansion Karaoke.exe`. The app is not signed, so Windows may show **Windows protected your PC**. If the check in step 1 printed `True`, choose **More info**, make sure the app is `Mansion Karaoke.exe`, then choose **Run anyway**.
-
-If your antivirus blocks the app, leave your protection switched on and tell the person who sent you the link.
-
-## 4. Allow your home network
-
-When Windows Firewall asks about network access, allow **Private networks** only and leave **Public networks** unticked. This is how guests' phones reach the app. Windows may ask for an administrator's password.
-
-Leave the firewall on. If you chose the wrong answer, search the Start menu for **Allow an app through Windows Firewall** and tick **Private** for Mansion Karaoke. Your Wi-Fi must also be set to **Private network** in **Settings → Network & internet**.
-
-## 5. First launch
-
-A page in your browser shows progress while the app downloads its own copy of Firefox from Mozilla (about 95 MB, first launch only). Your usual browser, its settings and your shortcuts are not changed. It also adds the uBlock Origin ad blocker to that private copy only. If YouTube refuses to play videos because of it, open **Add-ons and themes** in the karaoke window's menu and turn it off.
-
-The karaoke window then opens. Firefox shows Mozilla's terms once; read and accept them to continue. When the QR code appears, guests can scan it to join and add songs.
-
-## During the party
-
-Keep the computer plugged in with its lid open. To stop it sleeping, search the Start menu for **Power & sleep settings** and set the plugged-in screen and sleep times to **Never**. Restore your usual settings afterward.
-
-## Ending the party
-
-Close the karaoke (Firefox) window. This ends the party and clears the queue.
+Use only Wi-Fi you trust: anyone with the QR code can control the party.
 
 ## If something goes wrong
 
-- **A phone cannot open the page:** check that it is on the same Wi-Fi (not a guest network) and repeat step 4. A VPN on the computer can make the QR code show the wrong address; disconnect it if you are allowed to, then reopen the app.
-- **Anything else:** close the karaoke window and open the app again. If it keeps failing, paste `%LOCALAPPDATA%\Mansion Karaoke` into File Explorer's address bar and send `host.log` to the person who gave you the app.
+- **A phone cannot connect:** check that it is on the same Wi-Fi, not a guest network, and turn off any VPN on the computer. In Windows Settings, your Wi-Fi must be set to **Private network**. Then search the Start menu for **Allow an app through Windows Firewall** and tick **Private** for Mansion Karaoke. Leave the firewall on.
+- **YouTube refuses to play anything:** open **Add-ons and themes** in the karaoke window's menu and turn off uBlock Origin.
+- **Anything else:** close the app and open it again. If that fails, send `host.log` from `%LOCALAPPDATA%\Mansion Karaoke` to the person who gave you the app. If your antivirus blocks the app, leave it on and tell them.
 
-## Removing the app
-
-Close it, then delete the extracted folder and `%LOCALAPPDATA%\Mansion Karaoke` (paste that into File Explorer's address bar).
+To remove the app, close it, then delete the extracted folder and `%LOCALAPPDATA%\Mansion Karaoke`.
