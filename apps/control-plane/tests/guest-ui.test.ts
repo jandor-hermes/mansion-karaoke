@@ -101,7 +101,7 @@ describe('guest UI page', () => {
         expect(html).toContain('change-token');
         expect(html).toContain('quick-add');
         expect(html).toContain('load-more');
-        expect(html).toContain("$('results').textContent='';visibleResults=0;renderMore()");
+        expect(html).toContain("$('results').textContent='';resultRows=[];visibleResults=0;renderMore()");
         expect(html).toContain('const generation=++searchSequence');
         expect(html).toContain('Search timed out — keeping prior results.');
         expect(html).toContain('toast');

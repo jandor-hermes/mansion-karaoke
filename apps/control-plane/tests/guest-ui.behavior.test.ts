@@ -1110,3 +1110,72 @@ describe('adding songs from the action sheet', () => {
         expect(page.nodes.get(button)!.disabled).toBe(false);
     });
 });
+
+describe('songs that are already queued', () => {
+    const queued = (videoId: string, requestedBy?: string) => ({ itemId: 'q-' + videoId, videoId, title: videoId, requestedBy, pitchSemitones: 0 });
+    async function bootSearch(initial: any) {
+        const state = { status: { history: [], playback: { state: 'playing', connected: true, volume: .75 }, ...initial } };
+        const posts: Array<{ path: string, body: any }> = [];
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path, init) => {
+                if (path === '/search') return response(200, { items: ['playing', 'sarahs', 'mine', 'fresh'].map((id) => ({ id, title: id })) });
+                if (path !== '/status') posts.push({ path, body: JSON.parse(String(init?.body)) });
+                return response(200, path === '/status' ? state.status : { position: 2 });
+            },
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+        const rows = () => page.nodes.get('results')!.children;
+        return { ...page, state, posts, rows, html: () => rows().map((row) => row.querySelector('.result-main')!.innerHTML) };
+    }
+    const initial = { current: queued('playing', 'Bob'), queue: [queued('sarahs', 'Sarah'), queued('mine', 'ada')] };
+
+    it('marks them in search results and keeps the marks current', async () => {
+        const page = await bootSearch(initial);
+        expect(page.html()[0]).toContain('Playing now');
+        expect(page.html()[1]).toContain('Already queued by Sarah');
+        expect(page.html()[2]).toContain('Already queued by you');
+        expect(page.html()[3]).not.toContain('already');
+
+        page.state.status = { ...page.state.status, queue: [queued('fresh', '<b>Eve</b>')] };
+        page.timers[0]!();
+        await settle();
+        expect(page.html()[1]).not.toContain('already');
+        expect(page.html()[3]).toContain('Already queued by &lt;b&gt;Eve&lt;/b&gt;');
+    });
+
+    it('says so in the action sheet', async () => {
+        const page = await bootSearch(initial);
+        page.rows()[1]!.querySelector('.result-main')!.dispatch('click');
+        expect(page.nodes.get('action-duplicate')!).toMatchObject({ hidden: false, textContent: 'Already queued by Sarah' });
+        page.rows()[3]!.querySelector('.result-main')!.dispatch('click');
+        expect(page.nodes.get('action-duplicate')!.hidden).toBe(true);
+    });
+
+    it('warns after adding a repeat, and Undo removes only the new copy', async () => {
+        const page = await bootSearch(initial);
+        const add = page.rows()[1]!.querySelector('.quick-add')!;
+        add.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added again — already queued by Sarah.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+        page.nodes.get('toast-undo')!.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.posts.map(({ path }) => path)).toEqual(['/queue', '/queue/remove']);
+        expect(page.posts[1]!.body.itemId).toBe(page.posts[0]!.body.itemId);
+        expect(add).toMatchObject({ textContent: '＋', disabled: false });
+    });
+
+    it('adds other songs without a warning', async () => {
+        const page = await bootSearch(initial);
+        page.rows()[3]!.querySelector('.quick-add')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added — currently #3 in queue.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
+    });
+});
