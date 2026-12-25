@@ -3,7 +3,7 @@ import { createServer } from 'node:net';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
 let plane: ControlPlane;
 afterEach(async () => { await plane?.close(); });
-async function setup(options: { now?: () => number } = {}) {
+async function setup(options: { now?: () => number; checkOnline?: () => Promise<boolean> } = {}) {
  plane = createControlPlane({ token: 't', roomId: 'r', ...options }); await plane.listen(0);
  return async (path: string, body?: unknown) => fetch(plane.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
 }
@@ -25,7 +25,7 @@ it('exposes authoritative generation, observed state and conditional skip', asyn
  const req = await setup();
  const initial = await (await req('/status')).json();
  expect(initial.instanceId).toEqual(expect.any(String));
- expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75, connected: false, skipping: false });
+ expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75, connected: false, skipping: false, offline: false });
  await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
  await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
  const poll = await (await req('/command?after=0')).json();
@@ -175,4 +175,36 @@ it('reports the player as connected until it has been silent for ten seconds', a
  expect(await connected()).toBe(true);
  now.value += 1;
  expect(await connected()).toBe(false);
+});
+it('waits out an internet outage and then plays the same song again', async () => {
+ const now = { value: 1000 }; let online = false;
+ const req = await setup({ now: () => now.value, checkOnline: async () => online });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
+ const before = (await (await req('/status')).json()).activeCommand.commandId;
+ await failingSong(req, 'MEDIA_ERROR_2');
+ for (let i = 0; i < 20; i++) { await req('/status'); now.value += 3_000; }
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'one' }, history: [], playback: { state: 'error', offline: true, skipping: false } });
+ online = true;
+ now.value += 3_000; await req('/status');
+ const status = await (await req('/status')).json();
+ expect(status).toMatchObject({ current: { itemId: 'one' }, history: [], playback: { state: 'loading', offline: false } });
+ expect(status.activeCommand).toMatchObject({ itemId: 'one' });
+ expect(status.activeCommand.commandId).not.toBe(before);
+});
+it('still skips a broken song when the internet works', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value, checkOnline: async () => true });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
+ await failingSong(req, 'UNPLAYABLE');
+ await req('/status'); now.value += 5_000; await req('/status');
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'two' }, history: [{ itemId: 'one', reason: 'failed' }] });
+});
+it('reports an outage while a song is stuck loading', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value, checkOnline: async () => false });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ now.value += 30_001; await req('/status');
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'one' }, playback: { state: 'error', offline: true } });
 });

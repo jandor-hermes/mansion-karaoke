@@ -14,9 +14,11 @@ import { join, dirname } from 'node:path';
 const PLAYER_SILENCE_MS = 10_000;
 /** How long a song that cannot play stays up before the next one starts. */
 const FAILED_SONG_DELAY_MS = 5_000;
-/** Stop skipping after this many failures in a row: the cause is then the
- * connection or YouTube, and skipping on would burn through the whole queue. */
+/** Stop skipping after this many failures in a row: YouTube is then refusing
+ * everything, and skipping on would burn through the whole queue. */
 const MAX_FAILED_SONGS_IN_A_ROW = 3;
+/** How often to look for the internet connection while a song is not playing. */
+const ONLINE_CHECK_MS = 2_000;
 /** Errors about the player itself, which the next song would hit as well. */
 const PLAYER_ERROR_CODES = new Set(['AUTOPLAY', 'COMMAND_FAILED']);
 
@@ -44,6 +46,8 @@ type Options = {
     lanAddress?: string;
     /** Called whenever the player polls for commands. */
     onProviderPoll?: () => void;
+    /** Tells an internet outage from a broken song; without it the connection is assumed to work. */
+    checkOnline?: () => Promise<boolean>;
 };
 
 /** Default persisted-state path for the Auto-KJ host toggle (owner-owned home directory). */
@@ -129,6 +133,11 @@ export function createControlPlane(options: Options): ControlPlane {
     let loadingDeadline: { commandId: string; at: number } | null = null;
     let failedSong: { commandId: string; skipAt: number } | null = null;
     let failedSongsInARow = 0;
+    let offline = false;
+    /** Set once the connection was seen working after this song failed. */
+    let onlineFor: string | null = null;
+    let onlineCheckRunning = false;
+    let nextOnlineCheckAt = 0;
     const playback: { state: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'; error: string | null; lastSeen: number | null; volume: number } = { state: 'idle', error: null, lastSeen: null, volume: .75 };
     let desiredPaused = false;
     /** Last reported position in the current song; `at` is null while it is not moving. */
@@ -201,6 +210,9 @@ export function createControlPlane(options: Options): ControlPlane {
     const commandFor = (type: PlaybackCommand['type'], extra: Record<string, unknown> = {}): PlaybackCommand => playbackCommandSchema.parse({
         ...extra, type, commandId: randomUUID(), roomId: options.roomId, issuedAt: Date.now(),
     });
+    const playCurrent = () => {
+        if (current) issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0, pitchSemitones: current.pitchSemitones }));
+    };
     const startNext = (previousSingerKey: string | null = null) => {
         if (autoKjEnabled) {
             const guardIndex = chooseNextIndex(asSchedulingItems(queue), previousSingerKey, singerState);
@@ -210,7 +222,7 @@ export function createControlPlane(options: Options): ControlPlane {
         if (current) {
             const singerKey = normalizeSinger(current.requestedBy);
             singerState.lastTurnBySinger.set(singerKey, ++turnCounter);
-            issue(commandFor('play', { itemId: current.itemId, videoId: current.videoId, position: 0, pitchSemitones: current.pitchSemitones }));
+            playCurrent();
         }
         else activeCommand = null;
     };
@@ -235,9 +247,25 @@ export function createControlPlane(options: Options): ControlPlane {
         });
     };
     const skippingFailedSong = () => failedSong !== null && playback.state === 'error' && failedSong.commandId === activeCommand?.commandId;
+    const checkConnection = async () => {
+        if (playback.state !== 'error') { offline = false; return; }
+        if (!options.checkOnline || onlineCheckRunning || now() < nextOnlineCheckAt) return;
+        const commandId = activeCommand?.commandId ?? null;
+        onlineCheckRunning = true;
+        nextOnlineCheckAt = now() + ONLINE_CHECK_MS;
+        const online = await options.checkOnline().catch(() => false);
+        onlineCheckRunning = false;
+        if (playback.state !== 'error' || activeCommand?.commandId !== commandId) return;
+        const cameBack = online && offline;
+        offline = !online;
+        if (online) onlineFor = commandId;
+        // The outage broke this song, not the video, so play it again instead of skipping it.
+        if (cameBack && current && skippingFailedSong()) { failedSong = null; playCurrent(); }
+    };
     /** The player polls constantly, so checking on each request needs no timer. */
     const advancePastFailedSong = () => {
         if (!failedSong || !skippingFailedSong() || now() < failedSong.skipAt) return;
+        if (options.checkOnline && (offline || onlineFor !== failedSong.commandId)) return;
         failedSong = null;
         failedSongsInARow++;
         skip('failed');
@@ -278,10 +306,11 @@ export function createControlPlane(options: Options): ControlPlane {
         }
         if (request.headers.authorization !== `Bearer ${options.token}`) return send(response, 401, { error: 'unauthorized' });
         refreshLoadingDeadline();
+        void checkConnection();
         advancePastFailedSong();
         try {
             if (request.method === 'GET' && urlObject.pathname === '/join-info') return send(response, 200, { joinUrl: joinUrl() });
-            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), upcoming: upcoming(), history, sequence, playback: { ...playback, connected: playerConnected(), skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
+            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), upcoming: upcoming(), history, sequence, playback: { ...playback, connected: playerConnected(), skipping: skippingFailedSong() && !offline, offline }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
             if (request.method === 'POST' && urlObject.pathname === '/search') {
                 const value = await body(request) as { query?: unknown; continuation?: unknown };
                 if (typeof value.query !== 'string' || value.query.trim().length === 0) return send(response, 400, { error: 'query required' });

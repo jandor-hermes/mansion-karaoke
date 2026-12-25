@@ -203,6 +203,16 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('control-status')!.textContent).toMatch(/Skip/i);
     });
 
+    it('blames the internet connection, not the song, during an outage', async () => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async () => response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'error', error: 'Still loading', connected: true, offline: true, volume: .75 } }),
+        });
+        await settle();
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('No internet');
+        expect(page.nodes.get('control-status')!.textContent).not.toMatch(/Skip|Still loading/);
+    });
+
     it('ignores an older full-search response after a newer search completes', async () => {
         const firstSearch = deferred<any>();
         const page = boot({
