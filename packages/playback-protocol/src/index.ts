@@ -45,18 +45,10 @@ const eventBase = z.object({
     timestamp,
 });
 
-export const pitchStatusSchema = z.object({
-    status: z.enum(['applied', 'bypassed', 'waiting-for-gesture', 'ad', 'error']),
-    semitones: pitchSemitonesSchema.optional(),
-    requestedSemitones: pitchSemitonesSchema.optional(),
-    processorLatencyMs: z.number().finite().nullable().optional(),
-});
-
 const itemEvent = eventBase.extend({
     itemId: itemIdSchema,
     videoId: videoIdSchema,
     position: z.number().finite().nonnegative().optional(),
-    pitchStatus: pitchStatusSchema.optional(),
 });
 
 export const playbackEventSchema = z.discriminatedUnion('type', [

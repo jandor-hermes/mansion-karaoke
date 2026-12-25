@@ -71,26 +71,9 @@ describe('pitch protocol', () => {
         expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 8, playCommandId: 'play-cmd-1', itemId: 'item-1' }).success).toBe(false);
     });
 
-    it('keeps legacy events valid and accepts optional pitch status', () => {
+    it('drops the pitch status an older extension attaches to events', () => {
         const event = { type: 'playing', commandId: 'cmd-1', roomId: 'room-1', sequence: 1, timestamp: 1, itemId: 'item-1', videoId };
-        expect(playbackEventSchema.safeParse(event).success).toBe(true);
-        expect(playbackEventSchema.parse(event)).not.toHaveProperty('pitchStatus');
-        const withPitch = { ...event, pitchStatus: { status: 'applied', semitones: -2, requestedSemitones: -2, processorLatencyMs: 145 } };
-        expect(playbackEventSchema.parse(withPitch)).toEqual(withPitch);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'waiting-for-gesture' } }).success).toBe(true);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'ad' } }).success).toBe(true);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'bypassed' } }).success).toBe(true);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'error' } }).success).toBe(true);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', processorLatencyMs: null } }).success).toBe(true);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied' } }).success).toBe(true);
-    });
-
-    it('rejects malformed pitch status payloads', () => {
-        const event = { type: 'playing', commandId: 'cmd-1', roomId: 'room-1', sequence: 1, timestamp: 1, itemId: 'item-1', videoId };
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'pending' } }).success).toBe(false);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', semitones: 0.5 } }).success).toBe(false);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', semitones: -9 } }).success).toBe(false);
-        expect(playbackEventSchema.safeParse({ ...event, pitchStatus: { status: 'applied', processorLatencyMs: '145' } }).success).toBe(false);
+        expect(playbackEventSchema.parse({ ...event, pitchStatus: { status: 'applied', semitones: -2 } })).toEqual(event);
     });
 });
 

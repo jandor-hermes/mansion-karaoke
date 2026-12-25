@@ -45,12 +45,12 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     let pitchVideoId: string | null = null;
     // Server-authorized pitch (pitchSet / play-carried). Independent of the debug
     // opt-in; carries the same retirement/reset lifecycle.
-    let serverPitch: { semitones: number; status: string } | null = null;
+    let serverPitch = false;
     async function retirePitchExperiment(): Promise<Record<string, unknown> | null> {
-        const active = pitchEnabled || serverPitch !== null;
+        const active = pitchEnabled || serverPitch;
         pitchEnabled = false;
         pitchVideoId = null;
-        serverPitch = null;
+        serverPitch = false;
         return active ? requestPitchChange(bridgeNode, channel, 0) : null;
     }
     // Singer overlay state: labels arrive from the background poll; the
@@ -98,11 +98,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         if (!session || loading || element !== video() || !matching() || adShowing()) return;
         if (type === 'playing') armed = true;
         if (type === 'ended' && (!armed || (!element.ended && !extra.nearEnd))) return;
-        // Piggyback pitch status on existing item events when pitch state exists.
-        const pitchStatus = serverPitch && serverPitch.semitones !== 0
-            ? { status: serverPitch.status, semitones: serverPitch.semitones, requestedSemitones: serverPitch.semitones }
-            : undefined;
-        send({ ...session, type, position: element.currentTime, ...(pitchStatus ? { pitchStatus } : {}), ...(type === 'error' ? classifyYouTubeError(document, element) : {}), ...extra });
+        send({ ...session, type, position: element.currentTime, ...(type === 'error' ? classifyYouTubeError(document, element) : {}), ...extra });
         if (type === 'ended') {
             armed = false; retired = true;
             void retirePitchExperiment().catch(error => console.warn('[karaoke-player] pitch bypass on end failed', error));
@@ -278,16 +274,15 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                 debug('pitchSet ignored', { itemId: message.itemId, playCommandId: message.playCommandId });
                 return { ok: false, error: 'stale or mismatched pitch identity' };
             }
-            try {
-                const result = await requestPitchChange(bridgeNode, channel, semitones);
-                serverPitch = { semitones, status: String(result.status ?? 'applied') };
-                return { ok: true, pitchStatus: { status: serverPitch.status, semitones, requestedSemitones: semitones } };
-            } catch (error) {
-                // Pitch is nonterminal: report as bypassed, never as an item error.
-                serverPitch = { semitones, status: 'bypassed' };
+            let ok = true;
+            try { await requestPitchChange(bridgeNode, channel, semitones); }
+            catch (error) {
+                // Pitch is nonterminal: never an item error.
+                ok = false;
                 console.warn('[karaoke-player] server pitch apply failed (bypassed)', error);
-                return { ok: false, pitchStatus: { status: 'bypassed', semitones, requestedSemitones: semitones } };
             }
+            serverPitch = true;
+            return { ok };
         }
 
         const element = video();
@@ -328,13 +323,9 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                     // Play-carried pitch: apply only for this command's generation,
                     // after the video is confirmed loaded. Failures bypass silently.
                     if (result.ok && next.pitchSemitones && next.pitchSemitones !== 0 && generation === loadGeneration && session === next) {
-                        try {
-                            const pitchResult = await requestPitchChange(bridgeNode, channel, next.pitchSemitones);
-                            if (generation === loadGeneration && session === next) serverPitch = { semitones: next.pitchSemitones, status: String(pitchResult.status ?? 'applied') };
-                        } catch (error) {
-                            if (generation === loadGeneration && session === next) serverPitch = { semitones: next.pitchSemitones, status: 'bypassed' };
-                            console.warn('[karaoke-player] play-carried pitch apply failed (bypassed)', error);
-                        }
+                        try { await requestPitchChange(bridgeNode, channel, next.pitchSemitones); }
+                        catch (error) { console.warn('[karaoke-player] play-carried pitch apply failed (bypassed)', error); }
+                        if (generation === loadGeneration && session === next) serverPitch = true;
                     }
                 }
                 return result;

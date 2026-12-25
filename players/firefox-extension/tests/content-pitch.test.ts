@@ -53,14 +53,11 @@ function fakePitchBridge(nodes: Setup['createdNodes']) {
  return requests;
 }
 it('applies a server-authorized pitchSet without the debug opt-in', async () => {
- const { message, createdNodes, element, send } = setup(); const requests = fakePitchBridge(createdNodes);
+ const { message, createdNodes } = setup(); const requests = fakePitchBridge(createdNodes);
  await message({ type: 'loadVideo', ...identity, itemId: 'one' });
- send.mockClear();
  const result = await message({ type: 'pitchSet', itemId: 'one', playCommandId: 'play-1', pitchSemitones: -3 });
- expect(result).toMatchObject({ ok: true, pitchStatus: { status: 'applied', semitones: -3 } });
+ expect(result).toEqual({ ok: true });
  expect(requests.at(-1)?.semitones).toBe(-3);
- element.dispatchEvent(new Event('playing'));
- expect(send).toHaveBeenLastCalledWith(expect.objectContaining({ type: 'playing', pitchStatus: { status: 'applied', semitones: -3, requestedSemitones: -3 } }));
 });
 it('still rejects pitchDebug without the debug opt-in while pitchSet works', async () => {
  const { message, createdNodes } = setup(); fakePitchBridge(createdNodes);
