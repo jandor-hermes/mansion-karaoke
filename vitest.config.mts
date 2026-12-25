@@ -7,6 +7,7 @@ const repoRoot = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
     test: {
         projects: [
+            'players/firefox-extension/vitest.config.mts',
             {
                 test: {
                     name: '@karaoke/control-plane',

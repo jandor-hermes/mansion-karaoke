@@ -34,8 +34,8 @@
         "host:test": "node --test packaging/host/*.test.mjs",
         "macos:build": "./packaging/macos/build-app.sh",
         "macos:test": "node --test packaging/macos/*.test.mjs",
-        "typecheck": "tsc -p apps/control-plane --noEmit && tsc -p packages/playback-protocol --noEmit",
-        "ci": "bun run test && bun run typecheck && bun run lint && bun run build"
+        "typecheck": "tsc -p apps/control-plane --noEmit && tsc -p packages/playback-protocol --noEmit && bun run firefox:check",
+        "ci": "bun run typecheck && bun run lint && bun run test && bun run karaoke:dev:test && bun run host:test && bun run build && bun run firefox:build && bun run firefox:verify"
     },
     "devDependencies": {
         "@eslint/js": "^9.28.0",
