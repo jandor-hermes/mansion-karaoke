@@ -63,8 +63,24 @@ function fairIndex(newSingerKey: string, newDepth: number, newArrival: number, n
 }
 
 /**
+ * First gap an automatic insertion may use: just past the on-deck song (the one
+ * the playback guard would play next), so adding a song never bumps whoever is
+ * already up next. The exception is an automatic repeat by the current singer
+ * with nobody else to promote: a different singer should break up that run.
+ */
+function firstOpenGap(queue: readonly SchedulingItem[], currentSingerKey: string | null, state: SchedulerState): number {
+    if (queue.length === 0) return 0;
+    const onDeckIndex = chooseNextIndex(queue, currentSingerKey, state);
+    const onDeck = queue[onDeckIndex];
+    if (onDeck.singerKey === currentSingerKey && onDeck.placement !== 'manual') return 0;
+    return onDeckIndex + 1;
+}
+
+/**
  * Choose the insertion index for a new item with the given singer key.
+ * `currentSingerKey` is whoever is singing now (null when nobody is).
  *
+ * Gaps ahead of the on-deck song are never considered (see firstOpenGap).
  * Adding never re-sorts the existing queue: every candidate gap keeps existing
  * items in their relative order. Candidate gaps are scored by (1) how many
  * existing items with a smaller fair-key the insertion would jump over, (2)
@@ -78,19 +94,21 @@ export function chooseInsertionIndex(
     newItem: { singerKey: string; arrivalSequence: number },
     queue: readonly SchedulingItem[],
     state: SchedulerState,
+    currentSingerKey: string | null = null,
 ): number {
     const pendingSameSinger = queue.filter((item) => item.singerKey === newItem.singerKey).length;
     const newLastTurn = lastTurn(newItem.singerKey, state);
     const newKey: [number, number, number] = [pendingSameSinger + 1, newLastTurn, newItem.arrivalSequence];
     const ideal = fairIndex(newItem.singerKey, pendingSameSinger + 1, newItem.arrivalSequence, newLastTurn, queue, state);
     const keys = queue.map((item, index) => orderKey(item, queue, index, state));
-    let best = 0;
+    const firstGap = firstOpenGap(queue, currentSingerKey, state);
+    let best = firstGap;
     let bestScore: [number, number, number, number] | null = null;
     const scoreLess = (a: [number, number, number, number], b: [number, number, number, number]) => {
         for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] < b[i]; }
         return false;
     };
-    for (let gap = 0; gap <= queue.length; gap++) {
+    for (let gap = firstGap; gap <= queue.length; gap++) {
         let inversions = 0;
         for (let i = gap; i < queue.length; i++) if (keyCompare(keys[i], newKey) < 0) inversions++;
         const adjacency = (queue[gap - 1]?.singerKey === newItem.singerKey || queue[gap]?.singerKey === newItem.singerKey) ? 1 : 0;

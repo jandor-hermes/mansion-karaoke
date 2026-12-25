@@ -293,7 +293,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 schedule(value, autoKjEnabled ? 'auto' : 'off');
                 const wasIdle = !current;
                 let index = queue.length;
-                if (autoKjEnabled) index = chooseInsertionIndex({ singerKey: normalizeSinger(value.requestedBy), arrivalSequence: scheduling.get(value.itemId)!.arrivalSequence }, asSchedulingItems(queue), singerState);
+                if (autoKjEnabled) index = chooseInsertionIndex({ singerKey: normalizeSinger(value.requestedBy), arrivalSequence: scheduling.get(value.itemId)!.arrivalSequence }, asSchedulingItems(queue), singerState, singerOfCurrent());
                 queue.splice(index, 0, value);
                 if (wasIdle) { startNext(); index = 0; }
                 return send(response, 201, { item: serializeItem(value), position: index, placement: autoKjEnabled ? 'auto' : 'off', playing: wasIdle });

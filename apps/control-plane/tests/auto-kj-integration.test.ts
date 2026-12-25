@@ -59,6 +59,22 @@ describe('Auto-KJ integration', () => {
         expect(queueSingers(status)).toEqual(['Athena', 'Jordan', 'Jordan']);
     });
 
+    it('a newcomer does not take the up-next spot from a returning singer', async () => {
+        const plane = await start();
+        for (const [name, who] of [['j1', 'Jordan'], ['a1', 'Athena'], ['c1', 'Casey']]) {
+            await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song(name, who)) });
+        }
+        await endCurrent(plane);
+        await endCurrent(plane); // Casey is singing; Jordan and Athena have both had a turn
+        await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song('j2', 'Jordan')) });
+        await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song('a2', 'Athena')) });
+        const b1 = await json(await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song('b1', 'Bea')) }));
+        expect(b1.position).toBe(1);
+        expect(queueSingers(await json(await request(plane, '/status')))).toEqual(['Jordan', 'Bea', 'Athena']);
+        await endCurrent(plane);
+        expect((await json(await request(plane, '/status'))).current.requestedBy).toBe('Jordan');
+    });
+
     it('advances so a waiting different singer plays before an automatic repeat', async () => {
         const plane = await start();
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song('j1', 'Jordan')) });
