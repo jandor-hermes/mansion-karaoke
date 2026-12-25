@@ -1,4 +1,4 @@
-import { dirname, isAbsolute, join } from 'node:path';
+import { posix as path } from 'node:path';
 import type { HostPlatform } from './types.js';
 
 const DOWNLOAD_OS: Record<string, string> = { x64: 'linux64', arm64: 'linux64-aarch64' };
@@ -7,8 +7,8 @@ export const linux: HostPlatform = {
     stateDir(env, home) {
         // The XDG spec says relative values must be ignored.
         const dataHome = env.XDG_DATA_HOME;
-        const base = dataHome && isAbsolute(dataHome) ? dataHome : join(home, '.local', 'share');
-        return join(base, 'mansion-karaoke');
+        const base = dataHome && path.isAbsolute(dataHome) ? dataHome : path.join(home, '.local', 'share');
+        return path.join(base, 'mansion-karaoke');
     },
     firefoxDownloadOs(arch) {
         return DOWNLOAD_OS[arch] ?? null;
@@ -31,12 +31,12 @@ export const linux: HostPlatform = {
         }
     },
     firefoxExecutable(destination) {
-        return join(destination, 'firefox', 'firefox');
+        return path.join(destination, 'firefox', 'firefox');
     },
     openUrlCommand(url) {
         return { command: 'xdg-open', args: [url] };
     },
     resourcesDir(executablePath) {
-        return dirname(executablePath);
+        return path.dirname(executablePath);
     },
 };
