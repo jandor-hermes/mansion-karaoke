@@ -416,13 +416,13 @@
             'aria-label',
             index <= 0
                 ? 'Already at the top of the queue'
-                : 'Move ' + esc(item.title || item.videoId) + ' up',
+                : 'Move ' + (item.title || item.videoId) + ' up',
         );
         down.setAttribute(
             'aria-label',
             index >= total - 1
                 ? 'Already at the bottom of the queue'
-                : 'Move ' + esc(item.title || item.videoId) + ' down',
+                : 'Move ' + (item.title || item.videoId) + ' down',
         );
         const downBtn = $('queue-item-pitch-down'),
             upBtn = $('queue-item-pitch-up');
@@ -633,10 +633,10 @@
         control('/queue/clear', null, 'Queue cleared', 'queue-status', event.currentTarget);
     });
 
+    /** Plain text: escape it before putting it in HTML. */
     const itemDetails = (item) =>
         [item.channel, item.duration, item.requestedBy ? 'Requested by ' + item.requestedBy : '']
             .filter(Boolean)
-            .map(esc)
             .join(' · ');
     const queueSource = (item) =>
         [item.channel, item.duration].filter(Boolean).map(esc).join(' · ');
@@ -721,7 +721,7 @@
         '<div class="history-item"><span class="meta"><span class="title">' +
         esc(item.title || item.videoId) +
         '</span><span class="sub">' +
-        itemDetails(item) +
+        esc(itemDetails(item)) +
         '</span></span><span class="sub">' +
         (item.reason === 'ended'
             ? 'finished'

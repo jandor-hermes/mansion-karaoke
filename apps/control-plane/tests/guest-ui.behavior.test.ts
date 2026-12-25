@@ -130,6 +130,30 @@ class FakeWorker {
 }
 
 describe('guest UI resilience', () => {
+    it('escapes names exactly once', async () => {
+        const song = { videoId: 'song', title: "Don't Stop", channel: 'Rock & Roll', requestedBy: "D'Arcy <b>" };
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async () => response(200, {
+                current: { ...song, itemId: 'now' },
+                queue: [{ ...song, itemId: 'q1' }, { ...song, itemId: 'q2' }, { ...song, itemId: 'q3' }],
+                history: [{ ...song, itemId: 'old', reason: 'ended' }],
+                playback: { state: 'playing', error: null, connected: true, volume: .75 },
+            }),
+        });
+        await settle();
+        const details = 'Rock &amp; Roll · Requested by D&#39;Arcy &lt;b&gt;</span>';
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('Now playing · ' + details);
+        expect(page.nodes.get('history-list')!.innerHTML).toContain(details);
+
+        const button = new FakeNode();
+        button.tagName = 'button';
+        button.dataset.itemId = 'q2';
+        page.nodes.get('queue-list')!.dispatch('click', { target: button });
+        expect(page.nodes.get('queue-item-up')!.getAttribute('aria-label')).toBe("Move Don't Stop up");
+        expect(page.nodes.get('queue-item-down')!.getAttribute('aria-label')).toBe("Move Don't Stop down");
+    });
+
     it('keeps a saved token through a startup network outage and recovers on its retry timer', async () => {
         let attempts = 0;
         const page = boot({
