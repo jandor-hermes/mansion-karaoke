@@ -37,5 +37,13 @@ try {
   if (!readFileSync(log, 'utf8').includes('party running at')) throw new Error('Host app exited before the player connected');
   console.log(`Player connected after ${((Date.now() - started) / 1000).toFixed(1)}s`);
 } finally {
-  rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+  // Windows locks Firefox's folder until all its processes are gone, and rmSync's own retries
+  // skip a locked folder. Still locked after 10 seconds means the app left Firefox running.
+  for (let attempt = 1; ; attempt += 1) {
+    try { rmSync(work, { recursive: true, force: true }); break; }
+    catch (error) {
+      if (attempt === 20) throw error;
+      await new Promise((done) => setTimeout(done, 500));
+    }
+  }
 }
