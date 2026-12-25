@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,7 +29,9 @@ describe('party token', () => {
 
 describe('extension copy', () => {
     it('gets the controller address and token without changing the original', async () => {
-        const source = join(import.meta.dirname, '../../../players/firefox-extension/dist');
+        const source = join(dir, 'source');
+        await mkdir(source);
+        await copyFile(join(import.meta.dirname, '../../../players/firefox-extension/manifest.json'), join(source, 'manifest.json'));
         const before = await readFile(join(source, 'manifest.json'), 'utf8');
         await prepareExtension(source, join(dir, 'ext'), { port: 4321, token: 'TESTTEST' });
         const manifest = JSON.parse(await readFile(join(dir, 'ext/manifest.json'), 'utf8'));
