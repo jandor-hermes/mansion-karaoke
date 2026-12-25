@@ -10,14 +10,19 @@ import { isSameSong } from './same-song.js';
 const sameSong = `const isSameSong = ${isSameSong.toString()};\n`;
 
 function escapeHtml(value: string): string {
-    return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    return value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 export function guestPage(roomId: string): string {
     const room = escapeHtml(roomId);
     // Replacer functions keep `$` sequences in the inlined files literal.
     return page
-        .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${style}</style>`)
+        .replace('<link rel="stylesheet" href="style.css" />', () => `<style>\n${style}</style>`)
         .replace('<script src="app.js"></script>', () => `<script>\n${sameSong}${app}</script>`)
         .replaceAll('{{room}}', () => room);
 }

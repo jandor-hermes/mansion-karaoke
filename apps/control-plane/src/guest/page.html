@@ -1,81 +1,287 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Karaoke — {{room}}</title>
-<link rel="stylesheet" href="style.css">
-</head>
-<body>
-<div class="auth-gate" id="auth-gate">
-  <form class="token-row" id="token-form">
-    <h1>🎤 Join {{room}}</h1><p>Enter your name and the party token from the host.</p>
-    <p class="identity-note">Guests with the same name (case and spacing don’t matter) share a singer turn.</p>
-    <input id="name-input" type="text" autocomplete="name" maxlength="40" placeholder="Your name" required>
-    <input id="token-input" type="text" autocomplete="off" placeholder="Party token" required>
-    <button id="token-save" class="primary" type="submit">Join party</button>
-    <div class="status" id="token-status" role="alert"></div>
-  </form>
-</div>
-<div id="controller-shell" hidden>
-<header>
-  <div class="topline"><strong>🎤 Karaoke</strong><span class="room" id="guest-name"></span><span class="room">{{room}}</span><button id="change-token" class="secondary change-token" type="button">Profile</button></div>
-  <div class="now-strip"><span class="pulse"></span><div class="now-copy" id="now-playing"><b>Nothing playing</b><span>Search for a song</span></div></div>
-  <button class="turn" id="turn" type="button" hidden></button>
-</header>
-<main>
-  <section class="panel active" id="search-panel">
-    <div class="section-head"><h2>Find a song</h2><span class="spinner" id="search-spinner" hidden aria-hidden="true"></span><span class="count" id="result-count"></span></div>
-    <div class="search-wrap">
-      <form id="search-form"><input id="karaoke-search" type="search" placeholder="Song or artist…" autocomplete="off" aria-label="Search YouTube karaoke"><button class="search-clear" id="search-clear" type="button" aria-label="Clear search" hidden>×</button></form>
-      <div class="search-suggestions" id="search-suggestions"></div>
-    </div>
-    <div class="status" id="search-status" aria-live="polite"></div>
-    <div class="results" id="results"></div>
-    <button class="secondary load-more" id="load-more" type="button" hidden>Show more results</button>
-  </section>
-  <section class="panel" id="queue-panel">
-    <div class="section-head"><h2>Up next</h2><span class="count" id="queue-count"></span><button id="clear-queue" class="danger" type="button" hidden>Clear queue</button></div>
-    <div class="queue-note" id="queue-note" aria-live="polite"></div>
-    <div class="queue-list" id="queue-list"></div>
-    <div class="status" id="queue-status" aria-live="polite"></div>
-    <div class="section-head history-head"><h2>History</h2><span class="count" id="history-count"></span></div>
-    <div class="history-list" id="history-list"></div>
-  </section>
-  <section class="panel" id="controls-panel">
-    <div class="section-head"><h2>Playback</h2></div>
-    <div class="now-hero" id="now-hero"><b id="hero-title">Nothing playing</b><span id="hero-state">Search for a song</span></div>
-    <div class="controls-primary">
-      <button id="control-toggle" class="primary" type="button" aria-label="Pause playback">⏸</button>
-      <button id="control-skip" class="primary" type="button" aria-label="Skip song">⏭</button>
-    </div>
-    <div class="controls-secondary">
-      <button id="volume-down" class="secondary" type="button" aria-label="Volume down">🔉</button>
-      <button id="volume-up" class="secondary" type="button" aria-label="Volume up">🔊</button>
-      <button id="control-fullscreen" class="secondary" type="button" aria-label="Fullscreen">⛶</button>
-      <div class="pitch-cluster" role="group" aria-label="Key shift"><button id="pitch-down" class="secondary pitch-step" type="button" aria-label="Lower key one semitone">−</button><button id="pitch-value" class="secondary pitch-value" type="button" aria-label="Key is at the original pitch">Key: 0</button><button id="pitch-up" class="secondary pitch-step" type="button" aria-label="Raise key one semitone">＋</button></div>
-    </div>
-    <div class="status" id="control-status" aria-live="polite"></div>
-  </section>
-</main>
-<nav class="bottom-nav" id="bottom-nav" aria-label="Controller sections">
-  <button id="nav-search" class="active" type="button" data-panel="search"><span>⌕</span>Search</button>
-  <button id="nav-queue" type="button" data-panel="queue"><span>☷</span>Queue <b class="badge" id="queue-badge" hidden>0</b></button>
-  <button id="nav-controls" type="button" data-panel="controls"><span>◉</span>Controls</button>
-</nav>
-</div>
-<div class="toast" id="toast" hidden><span id="toast-text" aria-live="polite"></span><button class="toast-undo" id="toast-undo" type="button" hidden>Undo</button></div>
-<dialog id="song-actions" aria-labelledby="song-actions-title"><div class="sheet"><h3 id="song-actions-title">Choose an action</h3><div class="sheet-actions">
-  <div class="sub already" id="action-duplicate" hidden></div><a id="action-preview" class="ghost" href="https://youtu.be/" target="_blank" rel="noopener">▶ Preview on YouTube</a><button id="action-add" class="primary" type="button">Add to queue</button><button id="action-next" class="accent" type="button">Play next</button><button id="action-now" class="accent" type="button">Play now</button><button id="queue-item-play" class="accent" type="button" hidden>Play now</button><button id="queue-item-up" class="secondary" type="button" hidden>Move up</button><button id="queue-item-down" class="secondary" type="button" hidden>Move down</button><button id="queue-item-remove" class="danger" type="button" hidden>Remove</button><div class="pitch-group" id="queue-item-pitch" role="group" aria-label="Key shift for this song" hidden><button id="queue-item-pitch-down" class="secondary pitch-step" type="button">−</button><span id="queue-item-pitch-value" class="pitch-value" role="button" tabindex="0">Key: 0</span><button id="queue-item-pitch-up" class="secondary pitch-step" type="button">＋</button></div><div class="status" id="queue-item-status" aria-live="polite" hidden></div><button id="action-cancel" class="ghost" type="button">Cancel</button>
-</div></div></dialog>
-<dialog id="profile-dialog" aria-labelledby="profile-title"><div class="sheet"><h3 id="profile-title">Profile</h3><div class="sheet-actions">
-  <span class="sub" id="profile-guest"></span><button id="profile-switch" class="secondary" type="button">Switch name or token</button><div class="host-setting" id="auto-kj-setting">
-    <label for="auto-kj-toggle"><input id="auto-kj-toggle" type="checkbox"> Automatically rotate singers</label>
-    <div class="hint">Auto-KJ orders new songs so everyone gets a turn before repeats. When off, new songs are added to the end. Reorder from ⋯, Play next, and Play now always work.</div>
-  </div><button id="profile-cancel" class="secondary" type="button">Cancel</button>
-</div></div></dialog>
-<dialog id="clear-queue-confirm" aria-labelledby="clear-queue-confirm-title"><div class="sheet"><h3 id="clear-queue-confirm-title">Clear every waiting song?</h3><div class="sheet-actions">
-  <button id="clear-queue-confirm-button" class="danger" type="button">Yes, clear queue</button><button id="clear-queue-cancel" class="secondary" type="button">Cancel</button>
-</div></div></dialog>
-<script src="app.js"></script>
-</body></html>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <title>Karaoke — {{room}}</title>
+        <link rel="stylesheet" href="style.css" />
+    </head>
+    <body>
+        <div class="auth-gate" id="auth-gate">
+            <form class="token-row" id="token-form">
+                <h1>🎤 Join {{room}}</h1>
+                <p>Enter your name and the party token from the host.</p>
+                <p class="identity-note">
+                    Guests with the same name (case and spacing don’t matter) share a singer turn.
+                </p>
+                <input
+                    id="name-input"
+                    type="text"
+                    autocomplete="name"
+                    maxlength="40"
+                    placeholder="Your name"
+                    required
+                />
+                <input
+                    id="token-input"
+                    type="text"
+                    autocomplete="off"
+                    placeholder="Party token"
+                    required
+                />
+                <button id="token-save" class="primary" type="submit">Join party</button>
+                <div class="status" id="token-status" role="alert"></div>
+            </form>
+        </div>
+        <div id="controller-shell" hidden>
+            <header>
+                <div class="topline">
+                    <strong>🎤 Karaoke</strong><span class="room" id="guest-name"></span
+                    ><span class="room">{{room}}</span
+                    ><button id="change-token" class="secondary change-token" type="button">
+                        Profile
+                    </button>
+                </div>
+                <div class="now-strip">
+                    <span class="pulse"></span>
+                    <div class="now-copy" id="now-playing">
+                        <b>Nothing playing</b><span>Search for a song</span>
+                    </div>
+                </div>
+                <button class="turn" id="turn" type="button" hidden></button>
+            </header>
+            <main>
+                <section class="panel active" id="search-panel">
+                    <div class="section-head">
+                        <h2>Find a song</h2>
+                        <span class="spinner" id="search-spinner" hidden aria-hidden="true"></span
+                        ><span class="count" id="result-count"></span>
+                    </div>
+                    <div class="search-wrap">
+                        <form id="search-form">
+                            <input
+                                id="karaoke-search"
+                                type="search"
+                                placeholder="Song or artist…"
+                                autocomplete="off"
+                                aria-label="Search YouTube karaoke"
+                            /><button
+                                class="search-clear"
+                                id="search-clear"
+                                type="button"
+                                aria-label="Clear search"
+                                hidden
+                            >
+                                ×
+                            </button>
+                        </form>
+                        <div class="search-suggestions" id="search-suggestions"></div>
+                    </div>
+                    <div class="status" id="search-status" aria-live="polite"></div>
+                    <div class="results" id="results"></div>
+                    <button class="secondary load-more" id="load-more" type="button" hidden>
+                        Show more results
+                    </button>
+                </section>
+                <section class="panel" id="queue-panel">
+                    <div class="section-head">
+                        <h2>Up next</h2>
+                        <span class="count" id="queue-count"></span
+                        ><button id="clear-queue" class="danger" type="button" hidden>
+                            Clear queue
+                        </button>
+                    </div>
+                    <div class="queue-note" id="queue-note" aria-live="polite"></div>
+                    <div class="queue-list" id="queue-list"></div>
+                    <div class="status" id="queue-status" aria-live="polite"></div>
+                    <div class="section-head history-head">
+                        <h2>History</h2>
+                        <span class="count" id="history-count"></span>
+                    </div>
+                    <div class="history-list" id="history-list"></div>
+                </section>
+                <section class="panel" id="controls-panel">
+                    <div class="section-head"><h2>Playback</h2></div>
+                    <div class="now-hero" id="now-hero">
+                        <b id="hero-title">Nothing playing</b
+                        ><span id="hero-state">Search for a song</span>
+                    </div>
+                    <div class="controls-primary">
+                        <button
+                            id="control-toggle"
+                            class="primary"
+                            type="button"
+                            aria-label="Pause playback"
+                        >
+                            ⏸
+                        </button>
+                        <button
+                            id="control-skip"
+                            class="primary"
+                            type="button"
+                            aria-label="Skip song"
+                        >
+                            ⏭
+                        </button>
+                    </div>
+                    <div class="controls-secondary">
+                        <button
+                            id="volume-down"
+                            class="secondary"
+                            type="button"
+                            aria-label="Volume down"
+                        >
+                            🔉
+                        </button>
+                        <button
+                            id="volume-up"
+                            class="secondary"
+                            type="button"
+                            aria-label="Volume up"
+                        >
+                            🔊
+                        </button>
+                        <button
+                            id="control-fullscreen"
+                            class="secondary"
+                            type="button"
+                            aria-label="Fullscreen"
+                        >
+                            ⛶
+                        </button>
+                        <div class="pitch-cluster" role="group" aria-label="Key shift">
+                            <button
+                                id="pitch-down"
+                                class="secondary pitch-step"
+                                type="button"
+                                aria-label="Lower key one semitone"
+                            >
+                                −</button
+                            ><button
+                                id="pitch-value"
+                                class="secondary pitch-value"
+                                type="button"
+                                aria-label="Key is at the original pitch"
+                            >
+                                Key: 0</button
+                            ><button
+                                id="pitch-up"
+                                class="secondary pitch-step"
+                                type="button"
+                                aria-label="Raise key one semitone"
+                            >
+                                ＋
+                            </button>
+                        </div>
+                    </div>
+                    <div class="status" id="control-status" aria-live="polite"></div>
+                </section>
+            </main>
+            <nav class="bottom-nav" id="bottom-nav" aria-label="Controller sections">
+                <button id="nav-search" class="active" type="button" data-panel="search">
+                    <span>⌕</span>Search
+                </button>
+                <button id="nav-queue" type="button" data-panel="queue">
+                    <span>☷</span>Queue <b class="badge" id="queue-badge" hidden>0</b>
+                </button>
+                <button id="nav-controls" type="button" data-panel="controls">
+                    <span>◉</span>Controls
+                </button>
+            </nav>
+        </div>
+        <div class="toast" id="toast" hidden>
+            <span id="toast-text" aria-live="polite"></span
+            ><button class="toast-undo" id="toast-undo" type="button" hidden>Undo</button>
+        </div>
+        <dialog id="song-actions" aria-labelledby="song-actions-title">
+            <div class="sheet">
+                <h3 id="song-actions-title">Choose an action</h3>
+                <div class="sheet-actions">
+                    <div class="sub already" id="action-duplicate" hidden></div>
+                    <a
+                        id="action-preview"
+                        class="ghost"
+                        href="https://youtu.be/"
+                        target="_blank"
+                        rel="noopener"
+                        >▶ Preview on YouTube</a
+                    ><button id="action-add" class="primary" type="button">Add to queue</button
+                    ><button id="action-next" class="accent" type="button">Play next</button
+                    ><button id="action-now" class="accent" type="button">Play now</button
+                    ><button id="queue-item-play" class="accent" type="button" hidden>
+                        Play now</button
+                    ><button id="queue-item-up" class="secondary" type="button" hidden>
+                        Move up</button
+                    ><button id="queue-item-down" class="secondary" type="button" hidden>
+                        Move down</button
+                    ><button id="queue-item-remove" class="danger" type="button" hidden>
+                        Remove
+                    </button>
+                    <div
+                        class="pitch-group"
+                        id="queue-item-pitch"
+                        role="group"
+                        aria-label="Key shift for this song"
+                        hidden
+                    >
+                        <button
+                            id="queue-item-pitch-down"
+                            class="secondary pitch-step"
+                            type="button"
+                        >
+                            −</button
+                        ><span
+                            id="queue-item-pitch-value"
+                            class="pitch-value"
+                            role="button"
+                            tabindex="0"
+                            >Key: 0</span
+                        ><button
+                            id="queue-item-pitch-up"
+                            class="secondary pitch-step"
+                            type="button"
+                        >
+                            ＋
+                        </button>
+                    </div>
+                    <div class="status" id="queue-item-status" aria-live="polite" hidden></div>
+                    <button id="action-cancel" class="ghost" type="button">Cancel</button>
+                </div>
+            </div>
+        </dialog>
+        <dialog id="profile-dialog" aria-labelledby="profile-title">
+            <div class="sheet">
+                <h3 id="profile-title">Profile</h3>
+                <div class="sheet-actions">
+                    <span class="sub" id="profile-guest"></span
+                    ><button id="profile-switch" class="secondary" type="button">
+                        Switch name or token
+                    </button>
+                    <div class="host-setting" id="auto-kj-setting">
+                        <label for="auto-kj-toggle"
+                            ><input id="auto-kj-toggle" type="checkbox" /> Automatically rotate
+                            singers</label
+                        >
+                        <div class="hint">
+                            Auto-KJ orders new songs so everyone gets a turn before repeats. When
+                            off, new songs are added to the end. Reorder from ⋯, Play next, and Play
+                            now always work.
+                        </div>
+                    </div>
+                    <button id="profile-cancel" class="secondary" type="button">Cancel</button>
+                </div>
+            </div>
+        </dialog>
+        <dialog id="clear-queue-confirm" aria-labelledby="clear-queue-confirm-title">
+            <div class="sheet">
+                <h3 id="clear-queue-confirm-title">Clear every waiting song?</h3>
+                <div class="sheet-actions">
+                    <button id="clear-queue-confirm-button" class="danger" type="button">
+                        Yes, clear queue</button
+                    ><button id="clear-queue-cancel" class="secondary" type="button">Cancel</button>
+                </div>
+            </div>
+        </dialog>
+        <script src="app.js"></script>
+    </body>
+</html>

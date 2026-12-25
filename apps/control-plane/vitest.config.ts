@@ -10,7 +10,8 @@ const bunTextImports: Plugin = {
     enforce: 'pre',
     resolveId(source, importer) {
         // The suffix keeps Vite from treating the module as CSS or HTML.
-        if (importer && source.startsWith('./guest/')) return `${PREFIX}${resolve(dirname(importer), source)}.txt`;
+        if (importer && source.startsWith('./guest/'))
+            return `${PREFIX}${resolve(dirname(importer), source)}.txt`;
     },
     load(id) {
         if (!id.startsWith(PREFIX)) return;

@@ -27,4 +27,37 @@ export default tseslint.config(
             ],
         },
     },
+    {
+        // The phone page: classic browser scripts, inlined into the served HTML.
+        files: ['apps/control-plane/src/guest/*.js'],
+        extends: [js.configs.recommended],
+        languageOptions: {
+            ecmaVersion: 'latest',
+            sourceType: 'script',
+            globals: Object.fromEntries(
+                [
+                    'AbortController',
+                    'Worker',
+                    'URLSearchParams',
+                    'clearTimeout',
+                    'document',
+                    'fetch',
+                    'history',
+                    'localStorage',
+                    'location',
+                    'navigator',
+                    'self',
+                    'setInterval',
+                    'setTimeout',
+                    'window',
+                    // Prepended by guest-ui.ts.
+                    'isSameSong',
+                ].map((name) => [name, 'readonly']),
+            ),
+        },
+        rules: {
+            // Storage can throw in private browsing, and ignoring that is intentional.
+            'no-empty': ['error', { allowEmptyCatch: true }],
+        },
+    },
 );

@@ -50,209 +50,212 @@ describe('guest UI CORS policy', () => {
     });
 });
 
+/** Ignores wrapping and indentation, so fragments match however the page files are formatted. */
+const flat = (text: string) => text.replace(/\s+/g, '');
+
 describe('guest UI page', () => {
     it('serves the phone guest UI at GET / without a token', async () => {
         const plane = await start();
         const response = await fetch(`${plane.url}/`);
         expect(response.status).toBe(200);
-        expect(response.headers.get('content-type')).toContain('text/html');
-        const html = await response.text();
-        expect(html).toContain('karaoke-search');          // search input
-        expect(html).toContain('id="token-input" type="text"');
-        expect(html).toContain('name-input');
-        expect(html).toContain('karaoke-name-party-room');
-        expect(html).toContain('requestedBy');
-        expect(html).toContain("new URLSearchParams(location.hash.slice(1)).get('token')");
-        expect(html).toContain('history.replaceState');
-        expect(html).toContain('now-playing');            // now playing section
-        expect(html).toContain('queue-list');              // queue list
-        expect(html).toContain('/search');                 // API wiring
-        expect(html).toContain('/control/skip');           // control buttons
-        expect(html).toContain('/control/volume');
-        expect(html).toContain('/control/fullscreen');
-        expect(html).toContain('/queue/remove');          // queue remove button
-        expect(html).toContain('/queue/move');            // queue move up/down buttons
-        expect(html).toContain('queue-item-remove');      // sheet action markers
-        expect(html).toContain('queue-item-up');
-        expect(html).toContain('queue-item-down');
-        expect(html).toContain('song-actions');
-        expect(html).toContain('action-add');
-        expect(html).toContain('action-next');
-        expect(html).toContain('action-now');
-        expect(html).not.toContain('play-now-confirm');   // interrupt confirm replaced by direct-apply + undo
-        expect(html).not.toContain('queue-play-confirm');
-        expect(html).toContain('toast-undo');              // undo affordance in the toast
-        expect(html).toMatch(/<div class="toast" id="toast"[^>]*><span[^>]*><\/span><button class="toast-undo"/); // inside the toast, or it renders under the nav
-        expect(html).toContain('showUndoToast');
-        expect(html).toContain('/queue/next');
-        expect(html).toContain('/queue/play-now');
-        expect(html).toContain('/suggest?q=');
-        expect(html).toContain('search-suggestions');
+        expect(response.headers.get('content-type')).toContain(flat('text/html'));
+        const html = flat(await response.text());
+        expect(html).toContain(flat('karaoke-search'));          // search input
+        expect(html).toContain(flat('id="token-input" type="text"'));
+        expect(html).toContain(flat('name-input'));
+        expect(html).toContain(flat('karaoke-name-party-room'));
+        expect(html).toContain(flat('requestedBy'));
+        expect(html).toContain(flat("new URLSearchParams(location.hash.slice(1)).get('token')"));
+        expect(html).toContain(flat('history.replaceState'));
+        expect(html).toContain(flat('now-playing'));            // now playing section
+        expect(html).toContain(flat('queue-list'));              // queue list
+        expect(html).toContain(flat('/search'));                 // API wiring
+        expect(html).toContain(flat('/control/skip'));           // control buttons
+        expect(html).toContain(flat('/control/volume'));
+        expect(html).toContain(flat('/control/fullscreen'));
+        expect(html).toContain(flat('/queue/remove'));          // queue remove button
+        expect(html).toContain(flat('/queue/move'));            // queue move up/down buttons
+        expect(html).toContain(flat('queue-item-remove'));      // sheet action markers
+        expect(html).toContain(flat('queue-item-up'));
+        expect(html).toContain(flat('queue-item-down'));
+        expect(html).toContain(flat('song-actions'));
+        expect(html).toContain(flat('action-add'));
+        expect(html).toContain(flat('action-next'));
+        expect(html).toContain(flat('action-now'));
+        expect(html).not.toContain(flat('play-now-confirm'));   // interrupt confirm replaced by direct-apply + undo
+        expect(html).not.toContain(flat('queue-play-confirm'));
+        expect(html).toContain(flat('toast-undo'));              // undo affordance in the toast
+        expect(html).toMatch(/<divclass="toast"id="toast"[^>]*><span[^>]*><\/span><buttonclass="toast-undo"/); // inside the toast, or it renders under the nav
+        expect(html).toContain(flat('showUndoToast'));
+        expect(html).toContain(flat('/queue/next'));
+        expect(html).toContain(flat('/queue/play-now'));
+        expect(html).toContain(flat('/suggest?q='));
+        expect(html).toContain(flat('search-suggestions'));
         // QA fix: suggestions panel sits inset and below the input so the
         // panel's rounded corners never collide with the field's focus outline.
-        expect(html).toContain('.search-suggestions { position:absolute; left:.5rem; right:.5rem; top:3.65rem;');
-        expect(html).toContain('border:1px solid #3f3f3f; border-radius:.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }');
-        expect(html).toContain('karaoke-recent-searches');
-        expect(html).toContain('bottom-nav');
-        expect(html).toContain('nav-search');
-        expect(html).toContain('nav-queue');
-        expect(html).toContain('nav-controls');
-        expect(html).toContain('controller-shell');
-        expect(html).toContain('change-token');
-        expect(html).toContain('quick-add');
-        expect(html).toContain('load-more');
-        expect(html).toContain("$('results').textContent='';resultRows=[];visibleResults=0;renderMore()");
-        expect(html).toContain('const generation=++searchSequence');
-        expect(html).toContain('Search timed out — keeping prior results.');
-        expect(html).toContain('toast');
-        expect(html).toContain('aria-live="polite"');
-        expect(html).toContain('aria-label="Pause playback"');
-        expect(html).toContain('history-list');
-        expect(html).toContain('queue-item-play');
-        expect(html).toContain('/queue/play');
-        expect(html).toContain('clear-queue');
-        expect(html).toContain('clear-queue-confirm');     // bulk destruction keeps its confirm gate
-        expect(html).toContain('Yes, clear queue');
-        expect(html).toContain('/queue/clear');
-        expect(html).toContain('localStorage');            // token storage
-        expect(html).toContain('party-room');              // room name in header
-        expect(html).toContain('viewport');                // phone-friendly
-        expect(html).toContain('new Worker(\'/guest-worker.js\')'); // status worker
-        expect(html).toContain("addEventListener('visibilitychange'"); // wake resync
-        expect(html).toContain("addEventListener('online'");
-        expect(html).toContain("addEventListener('pageshow'"); // wake resync
+        expect(html).toContain(flat('.search-suggestions { position:absolute; left:0.5rem; right:0.5rem; top:3.65rem;'));
+        expect(html).toContain(flat('border:1px solid #3f3f3f; border-radius:0.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }'));
+        expect(html).toContain(flat('karaoke-recent-searches'));
+        expect(html).toContain(flat('bottom-nav'));
+        expect(html).toContain(flat('nav-search'));
+        expect(html).toContain(flat('nav-queue'));
+        expect(html).toContain(flat('nav-controls'));
+        expect(html).toContain(flat('controller-shell'));
+        expect(html).toContain(flat('change-token'));
+        expect(html).toContain(flat('quick-add'));
+        expect(html).toContain(flat('load-more'));
+        expect(html).toContain(flat("$('results').textContent='';resultRows=[];visibleResults=0;renderMore()"));
+        expect(html).toContain(flat('const generation=++searchSequence'));
+        expect(html).toContain(flat('Search timed out — keeping prior results.'));
+        expect(html).toContain(flat('toast'));
+        expect(html).toContain(flat('aria-live="polite"'));
+        expect(html).toContain(flat('aria-label="Pause playback"'));
+        expect(html).toContain(flat('history-list'));
+        expect(html).toContain(flat('queue-item-play'));
+        expect(html).toContain(flat('/queue/play'));
+        expect(html).toContain(flat('clear-queue'));
+        expect(html).toContain(flat('clear-queue-confirm'));     // bulk destruction keeps its confirm gate
+        expect(html).toContain(flat('Yes, clear queue'));
+        expect(html).toContain(flat('/queue/clear'));
+        expect(html).toContain(flat('localStorage'));            // token storage
+        expect(html).toContain(flat('party-room'));              // room name in header
+        expect(html).toContain(flat('viewport'));                // phone-friendly
+        expect(html).toContain(flat('new Worker(\'/guest-worker.js\')')); // status worker
+        expect(html).toContain(flat("addEventListener('visibilitychange'")); // wake resync
+        expect(html).toContain(flat("addEventListener('online'"));
+        expect(html).toContain(flat("addEventListener('pageshow'")); // wake resync
     });
 
     it('renders the pitch key controls and per-entry editor hooks', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
-        expect(html).toContain('id="pitch-down"');
-        expect(html).toContain('id="pitch-up"');
-        expect(html).toContain('id="pitch-value"');
-        expect(html).not.toContain('id="pitch-reset"');
-        expect(html).not.toContain('pitch-hint');
-        expect(html).not.toContain('control-labels');
-        expect(html).toContain('/control/pitch');
-        expect(html).toContain('Key: ');
-        expect(html).toContain('tap to reset to 0');
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
+        expect(html).toContain(flat('id="pitch-down"'));
+        expect(html).toContain(flat('id="pitch-up"'));
+        expect(html).toContain(flat('id="pitch-value"'));
+        expect(html).not.toContain(flat('id="pitch-reset"'));
+        expect(html).not.toContain(flat('pitch-hint'));
+        expect(html).not.toContain(flat('control-labels'));
+        expect(html).toContain(flat('/control/pitch'));
+        expect(html).toContain(flat('Key: '));
+        expect(html).toContain(flat('tap to reset to 0'));
         // QA fix: short signed display value ("Key: 0") so the label never wraps;
         // the fuller "semitones" wording lives only in the aria-labels.
-        expect(html).toContain('>Key: 0</button>');
-        expect(html).not.toContain('Key: 0 semitones');
-        expect(html).toContain('queue-item-pitch-down');
-        expect(html).toContain('queue-item-pitch-up');
-        expect(html).toContain('pitchSemitones'); // status dedup includes canonical field
+        expect(html).toContain(flat('>Key: 0</button>'));
+        expect(html).not.toContain(flat('Key: 0 semitones'));
+        expect(html).toContain(flat('queue-item-pitch-down'));
+        expect(html).toContain(flat('queue-item-pitch-up'));
+        expect(html).toContain(flat('pitchSemitones')); // status dedup includes canonical field
     });
 
     it('renders the controls panel as a hero with two action rows', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).toContain('class="now-hero"');
-        expect(html).toContain('id="hero-title"');
-        expect(html).toContain('id="hero-state"');
-        expect(html).toContain('class="controls-primary"');
-        expect(html).toContain('class="controls-secondary"');
-        expect(html).toContain('id="control-toggle"');
-        expect(html).toContain('id="control-skip"');
-        expect(html).toContain('id="volume-down"');
-        expect(html).toContain('id="volume-up"');
-        expect(html).toContain('id="control-fullscreen"');
-        expect(html).not.toContain('class="controls"');
-        expect(html).not.toContain('control-labels');
-        expect(html).toContain('.controls-primary button { font-size:1.15rem; padding:.8rem 0;');
-        expect(html).toContain('.controls-secondary button { font-size:1rem;');
+        expect(html).toContain(flat('class="now-hero"'));
+        expect(html).toContain(flat('id="hero-title"'));
+        expect(html).toContain(flat('id="hero-state"'));
+        expect(html).toContain(flat('class="controls-primary"'));
+        expect(html).toContain(flat('class="controls-secondary"'));
+        expect(html).toContain(flat('id="control-toggle"'));
+        expect(html).toContain(flat('id="control-skip"'));
+        expect(html).toContain(flat('id="volume-down"'));
+        expect(html).toContain(flat('id="volume-up"'));
+        expect(html).toContain(flat('id="control-fullscreen"'));
+        expect(html).not.toContain(flat('class="controls"'));
+        expect(html).not.toContain(flat('control-labels'));
+        expect(html).toContain(flat('.controls-primary button { font-size:1.15rem; padding:0.8rem 0;'));
+        expect(html).toContain(flat('.controls-secondary button { font-size:1rem;'));
         // QA fix: the key stepper renders as one clustered control with a
         // raised background; the hero keeps title + state only (the header
         // now-strip stays the canonical glance source for title + meta).
-        expect(html).toContain('class="pitch-cluster" role="group" aria-label="Key shift"');
-        expect(html).toContain('.pitch-cluster { display:flex; align-items:center; gap:.25rem; padding:.15rem; background:var(--surface); border:1px solid #3f3f3f; border-radius:.6rem; }');
-        expect(html).toContain('.pitch-cluster .pitch-step { min-width:44px; min-height:44px;');
-        expect(html).toContain('.pitch-cluster .pitch-value { flex:1; min-width:0; text-align:center; color:var(--muted); font-size:.78rem; font-weight:700; padding:0; white-space:nowrap; }');
+        expect(html).toContain(flat('class="pitch-cluster" role="group" aria-label="Key shift"'));
+        expect(html).toContain(flat('.pitch-cluster { display:flex; align-items:center; gap:0.25rem; padding:0.15rem; background:var(--surface); border:1px solid #3f3f3f; border-radius:0.6rem; }'));
+        expect(html).toContain(flat('.pitch-cluster .pitch-step { min-width:44px; min-height:44px;'));
+        expect(html).toContain(flat('.pitch-cluster .pitch-value { flex:1; min-width:0; text-align:center; color:var(--muted); font-size:0.78rem; font-weight:700; padding:0; white-space:nowrap; }'));
     });
 
     it('keeps the hero duplication-free against the header now-strip (mobile QA fix)', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
-        const hero = html.split('class="now-hero"')[1]!.split('</div>')[0]!;
-        expect(hero).toContain('id="hero-title"');
-        expect(hero).toContain('id="hero-state"');
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
+        const hero = html.split(flat('class="now-hero"'))[1]!.split(flat('</div>'))[0]!;
+        expect(hero).toContain(flat('id="hero-title"'));
+        expect(hero).toContain(flat('id="hero-state"'));
         // Hero state copy is a short state word, never the duplicated meta line.
-        expect(html).toContain("$('hero-state').textContent=nowState;");
-        expect(html).toContain("nowState='Playing';");
-        expect(html).toContain("nowState='Paused';");
-        expect(html).toContain("nowState='Loading…';");
+        expect(html).toContain(flat("$('hero-state').textContent=nowState;"));
+        expect(html).toContain(flat("nowState='Playing';"));
+        expect(html).toContain(flat("nowState='Paused';"));
+        expect(html).toContain(flat("nowState='Loading…';"));
         // The header now-strip keeps the full detail line (meta lives there).
-        expect(html).toContain("'Now playing · '+itemDetails(current)");
-        expect(html).toContain("'Paused · '+itemDetails(current)");
+        expect(html).toContain(flat("'Now playing · '+itemDetails(current)"));
+        expect(html).toContain(flat("'Paused · '+itemDetails(current)"));
     });
 
     it('moves the auto-KJ host setting into the Profile dialog', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).toContain('id="profile-dialog"');
-        expect(html).toContain('id="profile-switch"');
-        expect(html).toContain('id="auto-kj-toggle"');
-        expect(html).toContain('/control/auto-kj');
-        expect(html).toContain('Automatically rotate singers');
-        expect(html).toContain('orders new songs so everyone gets a turn before repeats');
-        expect(html).toContain("$('profile-dialog').showModal()");
-        const controlsPanel = html.split('id="controls-panel"')[1]!.split('</section>')[0]!;
-        expect(controlsPanel).not.toContain('auto-kj');
+        expect(html).toContain(flat('id="profile-dialog"'));
+        expect(html).toContain(flat('id="profile-switch"'));
+        expect(html).toContain(flat('id="auto-kj-toggle"'));
+        expect(html).toContain(flat('/control/auto-kj'));
+        expect(html).toContain(flat('Automatically rotate singers'));
+        expect(html).toContain(flat('orders new songs so everyone gets a turn before repeats'));
+        expect(html).toContain(flat("$('profile-dialog').showModal()"));
+        const controlsPanel = html.split(flat('id="controls-panel"'))[1]!.split(flat('</section>'))[0]!;
+        expect(controlsPanel).not.toContain(flat('auto-kj'));
     });
 
     it('renders the simplified one-button queue card with a conditional key chip', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).not.toContain('.queue-actions');
-        expect(html).not.toContain('queue-pitch-down');
-        expect(html).toContain('class="secondary queue-more"');
-        expect(html).toContain('class="queue-main"');
-        expect(html).toContain('queue-key');
-        expect(html).toContain("queue-key\">Key '+signedPitch(item.pitchSemitones)");
-        expect(html).toContain("Number(item.pitchSemitones||0)===0?'':'");
-        expect(html).toContain('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+');
-        expect(html).toContain('.queue-more { width:44px; min-width:44px;');
+        expect(html).not.toContain(flat('.queue-actions'));
+        expect(html).not.toContain(flat('queue-pitch-down'));
+        expect(html).toContain(flat('class="secondary queue-more"'));
+        expect(html).toContain(flat('class="queue-main"'));
+        expect(html).toContain(flat('queue-key'));
+        expect(html).toContain(flat("queue-key\">Key '+signedPitch(item.pitchSemitones)"));
+        expect(html).toContain(flat("Number(item.pitchSemitones||0)===0?'':'"));
+        expect(html).toContain(flat('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+'));
+        expect(html).toContain(flat('.queue-more { width:44px; min-width:44px;'));
     });
 
     it('wires queue item actions into the song-actions sheet', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).toContain('id="queue-item-play"');
-        expect(html).toContain('id="queue-item-up"');
-        expect(html).toContain('id="queue-item-down"');
-        expect(html).toContain('id="queue-item-remove"');
-        expect(html).toContain('id="queue-item-pitch"');
-        expect(html).toContain('Already at the top of the queue');
-        expect(html).toContain('Already at the lowest key (−6)');
-        expect(html).toContain("queueItemAction('/queue/move',{itemId:item.itemId,position:index-1}");
-        expect(html).toContain("queueItemAction('/queue/remove',{itemId:item.itemId}");
-        expect(html).toContain("pitchWrite(item.itemId,pending,epoch)");
+        expect(html).toContain(flat('id="queue-item-play"'));
+        expect(html).toContain(flat('id="queue-item-up"'));
+        expect(html).toContain(flat('id="queue-item-down"'));
+        expect(html).toContain(flat('id="queue-item-remove"'));
+        expect(html).toContain(flat('id="queue-item-pitch"'));
+        expect(html).toContain(flat('Already at the top of the queue'));
+        expect(html).toContain(flat('Already at the lowest key (−6)'));
+        expect(html).toContain(flat("queueItemAction('/queue/move',{itemId:item.itemId,position:index-1}"));
+        expect(html).toContain(flat("queueItemAction('/queue/remove',{itemId:item.itemId}"));
+        expect(html).toContain(flat("pitchWrite(item.itemId,pending,epoch)"));
     });
 
     it('styles the song-actions sheet with a clear hierarchy (mobile QA fix)', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
-        const sheet = html.split('id="song-actions"')[1]!.split('</dialog>')[0]!;
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
+        const sheet = html.split(flat('id="song-actions"'))[1]!.split(flat('</dialog>'))[0]!;
 
         // Add to queue stays the one bright primary action.
-        expect(sheet).toContain('id="action-add" class="primary"');
+        expect(sheet).toContain(flat('id="action-add" class="primary"'));
         // Play next / Play now are bright enabled accents, not muted danger red.
-        expect(sheet).toContain('id="action-next" class="accent"');
-        expect(sheet).toContain('id="action-now" class="accent"');
-        expect(sheet).toContain('id="queue-item-play" class="accent"');
+        expect(sheet).toContain(flat('id="action-next" class="accent"'));
+        expect(sheet).toContain(flat('id="action-now" class="accent"'));
+        expect(sheet).toContain(flat('id="queue-item-play" class="accent"'));
         // Destructive Remove keeps its danger styling.
-        expect(sheet).toContain('id="queue-item-remove" class="danger"');
+        expect(sheet).toContain(flat('id="queue-item-remove" class="danger"'));
         // Preview link and Cancel are lighter text-weight ghost buttons.
-        expect(sheet).toContain('id="action-preview" class="ghost"');
-        expect(sheet).toContain('id="action-cancel" class="ghost"');
-        expect(html).toContain('.sheet-actions .accent { background:var(--raised); color:var(--accent);');
-        expect(html).toContain('.sheet-actions .ghost { background:transparent; color:var(--muted);');
+        expect(sheet).toContain(flat('id="action-preview" class="ghost"'));
+        expect(sheet).toContain(flat('id="action-cancel" class="ghost"'));
+        expect(html).toContain(flat('.sheet-actions .accent { background:var(--raised); color:var(--accent);'));
+        expect(html).toContain(flat('.sheet-actions .ghost { background:transparent; color:var(--muted);'));
         // 44px touch target preserved on the ghost buttons.
-        expect(html).toContain('.sheet-actions .ghost { background:transparent; color:var(--muted); border-radius:999px; padding:.6rem .9rem; font-weight:600; min-height:44px; }');
+        expect(html).toContain(flat('.sheet-actions .ghost { background:transparent; color:var(--muted); border-radius:999px; padding:0.6rem 0.9rem; font-weight:600; min-height:44px; }'));
     });
 
     it('serves the status worker at GET /guest-worker.js without a token', async () => {
@@ -271,31 +274,31 @@ describe('guest UI page', () => {
 
     it('gives mobile queue metadata a full-width row beside the sheet button', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).toContain('.queued { display:grid; grid-template-columns:2rem minmax(0,1fr) 44px;');
-        expect(html).toContain('.queued .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }');
-        expect(html).toContain('class="sub queue-source"');
-        expect(html).toContain('class="sub queue-requester"');
-        expect(html).toContain("item.channel,item.duration].filter(Boolean).map(esc).join(' · ')");
-        expect(html).toContain("item.requestedBy?'Requested by '+item.requestedBy:''");
-        expect(html).toContain('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+');
+        expect(html).toContain(flat('.queued { display:grid; grid-template-columns:2rem minmax(0,1fr) 44px;'));
+        expect(html).toContain(flat('.queued .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }'));
+        expect(html).toContain(flat('class="sub queue-source"'));
+        expect(html).toContain(flat('class="sub queue-requester"'));
+        expect(html).toContain(flat("item.channel,item.duration].filter(Boolean).map(esc).join(' · ')"));
+        expect(html).toContain(flat("item.requestedBy?'Requested by '+item.requestedBy:''"));
+        expect(html).toContain(flat('aria-label="More actions for '+ "'" + '+esc(item.title||item.videoId)+'));
     });
 
     it('exposes the YouTube preview link, wrapping result rows, and search affordances', async () => {
         const plane = await start();
-        const html = await (await fetch(`${plane.url}/`)).text();
+        const html = flat(await (await fetch(`${plane.url}/`)).text());
 
-        expect(html).toContain('id="action-preview"');
-        expect(html).toContain('https://youtu.be/');
-        expect(html).toContain('target="_blank" rel="noopener"');
-        expect(html).toContain('.result .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }');
-        expect(html).toContain('.result .sub { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.35; }');
-        expect(html).toContain('results — ordered by YouTube relevance');
-        expect(html).toContain('id="search-spinner"');
-        expect(html).toContain('.results.searching .quick-add');
-        expect(html).toContain('suggest-label');
-        expect(html).toContain('queue-more');
+        expect(html).toContain(flat('id="action-preview"'));
+        expect(html).toContain(flat('https://youtu.be/'));
+        expect(html).toContain(flat('target="_blank" rel="noopener"'));
+        expect(html).toContain(flat('.result .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }'));
+        expect(html).toContain(flat('.result .sub { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.35; }'));
+        expect(html).toContain(flat('results — ordered by YouTube relevance'));
+        expect(html).toContain(flat('id="search-spinner"'));
+        expect(html).toContain(flat('.results.searching .quick-add'));
+        expect(html).toContain(flat('suggest-label'));
+        expect(html).toContain(flat('queue-more'));
     });
 
     it('still protects the API behind the token', async () => {
