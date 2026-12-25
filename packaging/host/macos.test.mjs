@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -20,8 +20,11 @@ const context = (extra = {}) => ({
     if (onMac) execFileSync(command, args, { stdio: 'pipe' });
     else if (command === 'ditto') writeFileSync(args.at(-1), 'fake zip');
   },
-  // On a Mac, a real Mach-O file makes the signature checks meaningful.
-  compile: (outfile) => onMac ? copyFileSync('/usr/bin/true', outfile) : writeFileSync(outfile, 'stub'),
+  // On a Mac, a real Mach-O file makes the signature checks meaningful. It is built here because
+  // Apple Silicon may refuse to run a re-signed copy of a system program.
+  compile: (outfile) => onMac
+    ? execFileSync('cc', ['-x', 'c', '-o', outfile, '-'], { input: 'int main(void) { return 0; }\n' })
+    : writeFileSync(outfile, 'stub'),
   copyExtension: (resources) => {
     mkdirSync(join(resources, 'firefox-extension'));
     writeFileSync(join(resources, 'firefox-extension/manifest.json'), '{}');

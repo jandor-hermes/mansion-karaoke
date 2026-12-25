@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -13,7 +13,8 @@ let archive;
 let unpacked;
 
 before(async () => {
-  scratch = mkdtempSync(join(tmpdir(), 'karaoke-linux-'));
+  // A Mac's temp folder is behind a symlink, which install.sh resolves.
+  scratch = realpathSync(mkdtempSync(join(tmpdir(), 'karaoke-linux-')));
   const outputDir = join(scratch, 'output dir');
   mkdirSync(outputDir);
   archive = await assemble({
