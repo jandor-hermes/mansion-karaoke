@@ -82,6 +82,7 @@ describe('guest UI page', () => {
         expect(html).not.toContain('play-now-confirm');   // interrupt confirm replaced by direct-apply + undo
         expect(html).not.toContain('queue-play-confirm');
         expect(html).toContain('toast-undo');              // undo affordance in the toast
+        expect(html).toMatch(/<div class="toast" id="toast"[^>]*><span[^>]*><\/span><button class="toast-undo"/); // inside the toast, or it renders under the nav
         expect(html).toContain('showUndoToast');
         expect(html).toContain('/queue/next');
         expect(html).toContain('/queue/play-now');

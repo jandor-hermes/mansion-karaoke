@@ -700,7 +700,7 @@ describe('guest pitch controls', () => {
 
 describe('guest direct-apply interrupt with undo', () => {
     const playingStatus = (overrides: Record<string, unknown> = {}) => ({
-        current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim' },
+        current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim', pitchSemitones: -3 },
         queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
         history: [],
         playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
@@ -741,7 +741,7 @@ describe('guest direct-apply interrupt with undo', () => {
 
         expect(sheet.hidden).toBe(true);
         expect(bodies).toContainEqual({ path: '/queue/play-now', body: expect.objectContaining({ videoId: 'result-vid', title: 'New Pick', requestedBy: 'Ada' }) });
-        expect(page.nodes.get('toast')!.textContent).toContain('Now playing');
+        expect(page.nodes.get('toast-text')!.textContent).toContain('Now playing');
         expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
     });
 
@@ -776,7 +776,7 @@ describe('guest direct-apply interrupt with undo', () => {
         page.nodes.get('action-now')!.dispatch('click');
         await settle();
 
-        expect(page.nodes.get('toast')!.textContent).toBe('Playing now.');
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Playing now.');
         expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
     });
 
@@ -805,10 +805,20 @@ describe('guest direct-apply interrupt with undo', () => {
             channel: 'Now Ch',
             duration: '2:00',
             thumbnail: 'http://img/now',
-            requestedBy: 'Ada',
+            requestedBy: 'Kim',
+            pitchSemitones: -3,
             itemId: expect.any(String),
         });
         expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
+
+        // Undo has to work again for the next interruption.
+        page.nodes.get('results')!.children[0]!.querySelector('.result-main')!.dispatch('click');
+        page.nodes.get('action-now')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-undo')!).toMatchObject({ hidden: false, disabled: false });
+        page.nodes.get('toast-undo')!.dispatch('click');
+        await settle();
+        expect(bodies.filter((entry) => entry.path === '/queue/next')).toHaveLength(2);
     });
 
     it('keeps the Clear-queue confirm gate before destroying the queue', async () => {
