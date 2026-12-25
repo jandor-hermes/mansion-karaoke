@@ -10,6 +10,28 @@
     return { type: "loadVideo", videoId: candidate.videoId, position: candidate.position };
   }
 
+  // src/loudness.ts
+  function trackLoudness(playerResponse, videoId) {
+    const response = playerResponse;
+    if (response?.videoDetails?.videoId !== videoId) return null;
+    const audio = response.playerConfig?.audioConfig;
+    for (const value of [audio?.trackAbsoluteLoudnessLkfs, audio?.perceptualLoudnessDb]) {
+      if (typeof value === "number" && Number.isFinite(value)) return value;
+    }
+    return null;
+  }
+  function serveTrackLoudness(node, channel, getPlayerResponse) {
+    node.addEventListener(`karaoke-loudness-request-${channel}`, () => {
+      const videoId = node.dataset.karaokeLoudnessRequest ?? "";
+      let lufs = null;
+      try {
+        lufs = trackLoudness(getPlayerResponse(), videoId);
+      } catch {
+      }
+      node.dataset.karaokeLoudnessResponse = JSON.stringify({ videoId, lufs });
+    });
+  }
+
   // src/pitch/pitch-messages.ts
   var SEMITONE_MIN = -6;
   var SEMITONE_MAX = 6;
@@ -707,6 +729,7 @@
       getFullscreenElement: () => document.fullscreenElement,
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     };
+    serveTrackLoudness(node, channel, () => player()?.getPlayerResponse?.());
     node.addEventListener(`karaoke-load-request-${channel}`, () => {
       void (async () => {
         try {

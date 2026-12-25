@@ -2,6 +2,8 @@
 
 Phase 1 standalone Firefox MV2 provider. The background agent polls a configurable loopback controller with a per-session bearer token, routes protocol commands to one dedicated YouTube tab, and publishes observed lifecycle events. The content script controls the real HTML video element and reports DOM playback signals. Fullscreen is intentionally left to Firefox/window presentation configuration; no OS keystroke automation is used.
 
+Songs are leveled to the same loudness (-16 LUFS) using the measurement YouTube publishes for each video; see `src/loudness.ts`. The guest volume applies on top. While a song is loaded the extension owns the tab's volume, so change it from the guest page rather than YouTube's slider.
+
 ## Build and load
 
 From the repository root, run:

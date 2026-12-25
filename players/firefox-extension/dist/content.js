@@ -6116,6 +6116,27 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     return value;
   }
 
+  // src/loudness.ts
+  var TARGET_LUFS = -16;
+  var MAX_BOOST_DB = 6;
+  function normalizedVolume(volume, lufs) {
+    if (lufs === null) return volume;
+    const gainDb = Math.min(MAX_BOOST_DB, TARGET_LUFS - lufs);
+    return Math.min(1, volume * 10 ** (gainDb / 20));
+  }
+  function requestTrackLoudness(node, channel, videoId) {
+    if (!YOUTUBE_VIDEO_ID.test(videoId)) return null;
+    delete node.dataset.karaokeLoudnessResponse;
+    node.dataset.karaokeLoudnessRequest = videoId;
+    node.dispatchEvent(new Event(`karaoke-loudness-request-${channel}`));
+    try {
+      const response = JSON.parse(node.dataset.karaokeLoudnessResponse ?? "null");
+      return response?.videoId === videoId && typeof response.lufs === "number" && Number.isFinite(response.lufs) ? response.lufs : null;
+    } catch {
+      return null;
+    }
+  }
+
   // src/content.ts
   var video = () => document.querySelector("video");
   function classifyYouTubeError(documentLike, element) {
@@ -6191,6 +6212,23 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     };
     const debug = (message, details) => console.debug(`[karaoke-player] ${message}`, details);
     const matching = () => session !== null && new URL(location.href).searchParams.get("v") === session.videoId;
+    let loudness = null;
+    const applyVolume = (element) => {
+      if (!session || element !== video() || !matching()) return;
+      const volume = session.volume ?? 0.75;
+      let target;
+      if (adShowing()) {
+        target = Math.min(element.volume, volume);
+      } else {
+        if (loudness?.videoId !== session.videoId) {
+          const lufs = requestTrackLoudness(bridgeNode, channel, session.videoId);
+          loudness = lufs === null ? null : { videoId: session.videoId, lufs };
+          if (loudness) debug("content loudness", loudness);
+        }
+        target = normalizedVolume(volume, loudness?.lufs ?? null);
+      }
+      if (Math.abs(element.volume - target) > 1e-3) element.volume = target;
+    };
     const report = (type, element, extra = {}) => {
       if (!session || loading || element !== video() || !matching() || adShowing()) return;
       if (type === "playing") armed = true;
@@ -6275,16 +6313,18 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       }
       element.addEventListener("timeupdate", () => {
         renderOverlay();
+        applyVolume(element);
         if (!retired && !armed && !session?.paused && !element.paused && element.currentTime > 0) report("playing", element);
         if (!retired && armed && Number.isFinite(element.duration) && element.duration > 0 && element.duration - element.currentTime <= 0.75 && !element.paused) {
           report("ended", element, { nearEnd: true });
           if (retired) element.pause();
         }
       });
+      element.addEventListener("volumechange", () => applyVolume(element));
       const prepare = () => {
         if (!session || loading || retired) return;
         debug("content load ready", { commandId: session.commandId, videoId: session.videoId, readyState: element.readyState });
-        element.volume = session.volume ?? 0.75;
+        applyVolume(element);
         if (session.presentation) present();
         if (session.position > 0 && !adShowing()) element.currentTime = session.position;
         if (session.paused) element.pause();
@@ -6293,6 +6333,17 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       element.addEventListener("loadedmetadata", prepare);
       if (element.readyState >= 1) prepare();
     };
+    const channel = Math.random().toString(36).slice(2);
+    const bridgeNode = document.createElement("span");
+    bridgeNode.hidden = true;
+    bridgeNode.id = `karaoke-bridge-${channel}`;
+    document.documentElement.appendChild(bridgeNode);
+    const bridgeScript = document.createElement("script");
+    bridgeScript.src = browser.runtime.getURL("page-bridge.js");
+    bridgeScript.dataset.karaokeChannel = channel;
+    bridgeScript.dataset.karaokeNode = bridgeNode.id;
+    bridgeScript.addEventListener("load", () => bridgeScript.remove(), { once: true });
+    document.documentElement.appendChild(bridgeScript);
     const observer = new MutationObserver(() => {
       if (pitchEnabled && new URL(location.href).searchParams.get("v") !== pitchVideoId) {
         void retirePitchExperiment().catch((error) => console.warn("[karaoke-player] pitch bypass on navigation failed", error));
@@ -6314,17 +6365,6 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       }
     }).catch((error) => console.error("[karaoke-player] join QR unavailable", error));
     requestOverlayRefresh();
-    const channel = Math.random().toString(36).slice(2);
-    const bridgeNode = document.createElement("span");
-    bridgeNode.hidden = true;
-    bridgeNode.id = `karaoke-bridge-${channel}`;
-    document.documentElement.appendChild(bridgeNode);
-    const bridgeScript = document.createElement("script");
-    bridgeScript.src = browser.runtime.getURL("page-bridge.js");
-    bridgeScript.dataset.karaokeChannel = channel;
-    bridgeScript.dataset.karaokeNode = bridgeNode.id;
-    bridgeScript.addEventListener("load", () => bridgeScript.remove(), { once: true });
-    document.documentElement.appendChild(bridgeScript);
     browser.runtime.onMessage.addListener(async (raw) => {
       const message = raw;
       if (!message || typeof message !== "object") return;
@@ -6408,7 +6448,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
             if (next.presentation) present();
             const current = video();
             if (current) {
-              current.volume = next.volume ?? 0.75;
+              applyVolume(current);
               if (next.paused) current.pause();
               else {
                 await play(current, "same-document-load");
@@ -6462,8 +6502,8 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
         if (session) {
           session.volume = message.volume;
           persistSession();
-        }
-        element.volume = message.volume;
+          applyVolume(element);
+        } else element.volume = message.volume;
       }
     });
     return observer;

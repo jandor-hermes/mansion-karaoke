@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { installYouTubeContentScript } from '../src/content';
+import { normalizedVolume, serveTrackLoudness } from '../src/loudness';
 const identity = { commandId: 'play-1', roomId: 'r', itemId: 'one', videoId: 'dQw4w9WgXcQ', position: 0, presentation: true };
 afterEach(() => vi.unstubAllGlobals());
 function setup(overrides: { readyState?: number; play?: ReturnType<typeof vi.fn> } = {}) {
@@ -152,4 +153,55 @@ it('reapplies presentation after a YouTube rerender without clicking theater rep
  mutate();
  expect(document.documentElement.classList.add).toHaveBeenCalledWith('karaoke-video-presentation');
  expect(document.documentElement.classList.add.mock.calls.length).toBe(initialPresentationCalls);
+});
+const VIDEO_A=identity.videoId, VIDEO_B='aqz-KE-bpKQ';
+function fakeLoudness(nodes: Parameters<typeof fakePitchBridge>[0], lufs: Record<string, number>) {
+ const bridge=nodes.find(n=>n.id.startsWith('karaoke-bridge-'))!;
+ serveTrackLoudness(bridge,bridge.id.slice('karaoke-bridge-'.length),()=>{
+  const videoId=bridge.dataset.karaokeLoudnessRequest;
+  return {videoDetails:{videoId},playerConfig:{audioConfig:{trackAbsoluteLoudnessLkfs:lufs[videoId]}}};
+ });
+}
+it('plays at the requested volume until the loudness is known, then levels the song',()=>{
+ const {element,createdNodes}=setup();
+ expect(element.volume).toBe(.75);
+ fakeLoudness(createdNodes,{[VIDEO_A]:-6});
+ element.dispatchEvent(new Event('timeupdate'));
+ expect(element.volume).toBeCloseTo(normalizedVolume(.75,-6),5);
+});
+it('re-levels after YouTube writes its own volume',()=>{
+ const {element,createdNodes}=setup(); fakeLoudness(createdNodes,{[VIDEO_A]:-6});
+ element.volume=.408; element.dispatchEvent(new Event('volumechange'));
+ expect(element.volume).toBeCloseTo(normalizedVolume(.75,-6),5);
+});
+it('scales the guest volume and stores it unscaled',async()=>{
+ const {element,message,createdNodes}=setup(); fakeLoudness(createdNodes,{[VIDEO_A]:-6});
+ await message({type:'setVolume',volume:.5});
+ expect(element.volume).toBeCloseTo(normalizedVolume(.5,-6),5);
+ const url=String((history.replaceState as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[2]);
+ expect(JSON.parse(decodeURIComponent(url.split('#karaoke=')[1])).volume).toBe(.5);
+});
+it('uses the next song\'s loudness after a same-document load',async()=>{
+ const {element,message,createdNodes}=setup(); fakePitchBridge(createdNodes); fakeLoudness(createdNodes,{[VIDEO_A]:-6,[VIDEO_B]:-15});
+ element.dispatchEvent(new Event('timeupdate'));
+ (location as unknown as {href:string}).href='https://www.youtube.com/watch?v='+VIDEO_B;
+ await message({...identity,type:'loadVideo',videoId:VIDEO_B,itemId:'two',commandId:'play-2',volume:.75});
+ expect(element.volume).toBeCloseTo(normalizedVolume(.75,-15),5);
+});
+it('leaves ads at YouTube\'s level, capped by the guest volume, and levels the song afterwards',async()=>{
+ const {element,message,createdNodes,ad}=setup(); fakeLoudness(createdNodes,{[VIDEO_A]:-20});
+ ad(true); element.volume=.4; element.dispatchEvent(new Event('volumechange'));
+ expect(element.volume).toBe(.4);
+ await message({type:'setVolume',volume:.2});
+ expect(element.volume).toBe(.2);
+ ad(false); element.dispatchEvent(new Event('timeupdate'));
+ expect(element.volume).toBeCloseTo(normalizedVolume(.2,-20),5);
+});
+it('does not touch the volume of a video that is not the current song',async()=>{
+ const {element,message,createdNodes}=setup(); fakeLoudness(createdNodes,{[VIDEO_A]:-6});
+ (location as unknown as {href:string}).href='https://www.youtube.com/watch?v='+VIDEO_B;
+ element.volume=.9; element.dispatchEvent(new Event('volumechange')); expect(element.volume).toBe(.9);
+ (location as unknown as {href:string}).href='https://www.youtube.com/watch?v='+VIDEO_A;
+ await message({type:'skip'});
+ element.dispatchEvent(new Event('volumechange')); expect(element.volume).toBe(.9);
 });

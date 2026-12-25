@@ -7,6 +7,7 @@ import type { OverlaySettings } from './config';
 import { playbackCommandSchema } from '../../../packages/playback-protocol/src';
 import type { PlaybackIdentity } from './index';
 import { clampSemitones } from './pitch/pitch-messages';
+import { normalizedVolume, requestTrackLoudness } from './loudness';
 
 type Session = PlaybackIdentity & { position: number; presentation?: boolean; volume?: number; paused?: boolean; pitchSemitones?: number };
 const video = () => document.querySelector('video') as HTMLVideoElement | null;
@@ -72,6 +73,26 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     };
     const debug = (message: string, details: Record<string, unknown>) => console.debug(`[karaoke-player] ${message}`, details);
     const matching = () => session !== null && new URL(location.href).searchParams.get('v') === session.videoId;
+    // YouTube measures each video's loudness. It is briefly unavailable while a
+    // video loads, so keep asking until it is known.
+    let loudness: { videoId: string; lufs: number } | null = null;
+    const applyVolume = (element: HTMLVideoElement) => {
+        if (!session || element !== video() || !matching()) return;
+        const volume = session.volume ?? .75;
+        let target: number;
+        if (adShowing()) {
+            // The measurement describes the song. YouTube levels the ad itself.
+            target = Math.min(element.volume, volume);
+        } else {
+            if (loudness?.videoId !== session.videoId) {
+                const lufs = requestTrackLoudness(bridgeNode, channel, session.videoId);
+                loudness = lufs === null ? null : { videoId: session.videoId, lufs };
+                if (loudness) debug('content loudness', loudness);
+            }
+            target = normalizedVolume(volume, loudness?.lufs ?? null);
+        }
+        if (Math.abs(element.volume - target) > .001) element.volume = target;
+    };
     const report = (type: string, element: HTMLVideoElement, extra: { nearEnd?: boolean; code?: string; message?: string } = {}) => {
         if (!session || loading || element !== video() || !matching() || adShowing()) return;
         if (type === 'playing') armed = true;
@@ -144,6 +165,8 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         // while the expected video and generation are still verifiable.
         element.addEventListener('timeupdate', () => {
             renderOverlay();
+            // Covers late loudness data and the change from an ad to the song.
+            applyVolume(element);
             // With autoplay allowed, YouTube can start before this script binds,
             // so the one-shot `playing` event is missed. Progress proves playback.
             if (!retired && !armed && !session?.paused && !element.paused && element.currentTime > 0) report('playing', element);
@@ -153,10 +176,12 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                 if (retired) element.pause();
             }
         });
+        // YouTube writes its own volume on load and again during playback.
+        element.addEventListener('volumechange', () => applyVolume(element));
         const prepare = () => {
             if (!session || loading || retired) return;
             debug('content load ready', { commandId: session.commandId, videoId: session.videoId, readyState: element.readyState });
-            element.volume = session.volume ?? .75;
+            applyVolume(element);
             if (session.presentation) present();
             if (session.position > 0 && !adShowing()) element.currentTime = session.position;
             if (session.paused) element.pause(); else schedulePlay(element, 'prepare');
@@ -164,6 +189,14 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         element.addEventListener('loadedmetadata', prepare);
         if (element.readyState >= 1) prepare();
     };
+    // attach() can already need the bridge, so create it first.
+    const channel = Math.random().toString(36).slice(2);
+    const bridgeNode = document.createElement('span'); bridgeNode.hidden = true; bridgeNode.id = `karaoke-bridge-${channel}`;
+    document.documentElement.appendChild(bridgeNode);
+    const bridgeScript = document.createElement('script'); bridgeScript.src = browser.runtime.getURL('page-bridge.js');
+    bridgeScript.dataset.karaokeChannel = channel; bridgeScript.dataset.karaokeNode = bridgeNode.id;
+    bridgeScript.addEventListener('load', () => bridgeScript.remove(), { once: true });
+    document.documentElement.appendChild(bridgeScript);
     const observer = new MutationObserver(() => {
         if (pitchEnabled && new URL(location.href).searchParams.get('v') !== pitchVideoId) {
             void retirePitchExperiment().catch(error => console.warn('[karaoke-player] pitch bypass on navigation failed', error));
@@ -189,13 +222,6 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     // Ask the background for an immediate first overlay push (labels come from
     // controller status, so the content script never needs the token itself).
     requestOverlayRefresh();
-    const channel = Math.random().toString(36).slice(2);
-    const bridgeNode = document.createElement('span'); bridgeNode.hidden = true; bridgeNode.id = `karaoke-bridge-${channel}`;
-    document.documentElement.appendChild(bridgeNode);
-    const bridgeScript = document.createElement('script'); bridgeScript.src = browser.runtime.getURL('page-bridge.js');
-    bridgeScript.dataset.karaokeChannel = channel; bridgeScript.dataset.karaokeNode = bridgeNode.id;
-    bridgeScript.addEventListener('load', () => bridgeScript.remove(), { once: true });
-    document.documentElement.appendChild(bridgeScript);
     browser.runtime.onMessage.addListener(async raw => {
         const message = raw as Record<string, unknown>;
         if (!message || typeof message !== 'object') return;
@@ -277,7 +303,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                     persistSession();
                     if (next.presentation) present();
                     const current = video();
-                    if (current) { current.volume = next.volume ?? .75; if (next.paused) current.pause(); else { await play(current, 'same-document-load'); if (!current.paused) report('playing', current); } }
+                    if (current) { applyVolume(current); if (next.paused) current.pause(); else { await play(current, 'same-document-load'); if (!current.paused) report('playing', current); } }
                     // Play-carried pitch: apply only for this command's generation,
                     // after the video is confirmed loaded. Failures bypass silently.
                     if (result.ok && next.pitchSemitones && next.pitchSemitones !== 0 && generation === loadGeneration && session === next) {
@@ -303,7 +329,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         if (!element) throw new Error('YouTube player is not ready');
         if (message.type === 'pause') { if (session) { session.paused = true; persistSession(); } element.pause(); }
         if (message.type === 'resume') { if (session) { session.paused = false; persistSession(); } return element.play(); }
-        if (message.type === 'setVolume' && typeof message.volume === 'number' && message.volume >= 0 && message.volume <= 1) { if (session) { session.volume = message.volume; persistSession(); } element.volume = message.volume; }
+        if (message.type === 'setVolume' && typeof message.volume === 'number' && message.volume >= 0 && message.volume <= 1) { if (session) { session.volume = message.volume; persistSession(); applyVolume(element); } else element.volume = message.volume; }
     });
     return observer;
 }
