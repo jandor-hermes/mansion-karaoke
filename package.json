@@ -17,7 +17,6 @@
     "scripts": {
         "lint": "eslint packages",
         "lint:fix": "eslint packages --fix",
-        "build": "bun run --cwd apps/control-plane build",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "test": "vitest run --config vitest.config.mts",
@@ -33,7 +32,7 @@
         "host:smoke": "node packaging/host/smoke.mjs",
         "host:test": "node --test packaging/host/*.test.mjs",
         "typecheck": "tsc -p apps/control-plane --noEmit && tsc -p packages/playback-protocol --noEmit && bun run firefox:check",
-        "ci": "bun run typecheck && bun run lint && bun run build && bun run firefox:build && bun run firefox:verify && bun run test && bun run karaoke:dev:test && bun run host:test"
+        "ci": "bun run typecheck && bun run lint && bun run test && bun run firefox:build && bun run firefox:verify && bun run karaoke:dev:test && bun run host:test"
     },
     "devDependencies": {
         "@eslint/js": "^9.28.0",

@@ -2,7 +2,6 @@ import { appendFileSync, mkdirSync, statSync, truncateSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { format } from 'node:util';
-import { Client } from 'youtubei';
 import { runHost } from './app.js';
 import { platformFor } from './platform/index.js';
 
@@ -21,4 +20,4 @@ const write = (original: (...args: unknown[]) => void) => (...args: unknown[]) =
 console.log = write(console.log.bind(console));
 console.error = write(console.error.bind(console));
 
-process.exit(await runHost(process.env, new Client({ oauth: { enabled: false } })));
+process.exit(await runHost(process.env));

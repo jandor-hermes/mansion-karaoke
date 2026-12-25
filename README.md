@@ -32,7 +32,7 @@ Archives land in `dist/host/<target>/`. Mac builds need a Mac. Windows builds ma
 
 ## Develop from source (macOS or Linux)
 
-The source workflow is a single shell script that runs unmodified in Bash on both macOS and Linux. It builds both components and starts a controller for local testing.
+The source workflow is a single shell script that runs unmodified in Bash on both macOS and Linux. It builds the Firefox extension and starts a controller from source for local testing.
 
 Prerequisites:
 
@@ -51,7 +51,7 @@ cd mansion-karaoke
 ./scripts/karaoke-dev.sh run
 ```
 
-`run` installs the locked dependencies (`bun install --no-save`), builds both the Firefox extension and the control plane, prints the controller URL and party token, then starts the controller on port `3010`.
+`run` installs the locked dependencies (`bun install --no-save`), builds the Firefox extension, prints the controller URL and party token, then starts the controller on port `3010`.
 
 To play a song you must load the player extension once:
 
@@ -64,10 +64,10 @@ The flow is intentionally Unix: `karaoke-dev.sh` is Bash and runs unchanged on m
 ## Developer commands
 
 ```sh
-# Install dependencies and build both components
+# Install dependencies and build the Firefox extension
 ./scripts/karaoke-dev.sh prepare
 
-# Start an already-built controller
+# Start the controller (after prepare)
 ./scripts/karaoke-dev.sh start
 
 # Prepare and start

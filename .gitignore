@@ -8,7 +8,6 @@ node_modules
 # Local release packaging output
 /dist/
 
-apps/control-plane/dist/
 players/firefox-extension/dist/
 players/firefox-extension/bun.lock
 

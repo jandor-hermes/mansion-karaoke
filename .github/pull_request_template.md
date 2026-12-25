@@ -13,4 +13,3 @@
 - [ ] `bun run test`
 - [ ] `bun run typecheck`
 - [ ] `bun run lint`
-- [ ] `bun run build`

@@ -36,7 +36,7 @@ async function runningInstance(file: string): Promise<string | null> {
  *
  * Development overrides: MANSION_STATE_DIR, MANSION_EXTENSION_DIR, MANSION_FIREFOX (executable),
  * MANSION_HEADLESS=1, and MANSION_SMOKE=1 (exit 0 once the player connects). */
-export async function runHost(env: Env, youtubeiClient: BootstrapOptions['youtubeiClient']): Promise<number> {
+export async function runHost(env: Env): Promise<number> {
     const platform = platformFor(process.platform);
     const smoke = env.MANSION_SMOKE === '1';
     const stateDir = env.MANSION_STATE_DIR ?? platform.stateDir(env, homedir());
@@ -96,7 +96,7 @@ export async function runHost(env: Env, youtubeiClient: BootstrapOptions['youtub
         let connected!: () => void;
         const playerConnected = new Promise<void>((resolve) => { connected = resolve; });
         plane = createBootstrappedControlPlane({
-            token, roomId: 'local', youtubeiClient,
+            token, roomId: 'local',
             autoKjEnabled: autoKjStartupDefault(env),
             autoKjStateFile: join(stateDir, 'auto-kj.json'),
             lanAddress: lanAddress && lanIPv4Addresses().includes(lanAddress) ? lanAddress : undefined,

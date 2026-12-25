@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { once } from 'node:events';
-import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const app = resolve(import.meta.dirname, '..');
@@ -10,14 +9,11 @@ let server: ChildProcess;
 let baseUrl = '';
 
 beforeAll(async () => {
-  execFileSync('node', ['scripts/build.mjs'], { cwd: app, stdio: 'pipe' });
-  server = spawn(process.execPath, ['dist/apps/control-plane/src/server.js'], {
+  server = spawn('bun', ['src/server.ts'], {
     cwd: app,
     env: { ...process.env, KARAOKE_TOKEN: token, KARAOKE_ROOM_ID: 'integration-room', PORT: '0' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
-  const output = readFileSync(resolve(app, 'dist/apps/control-plane/src/server.js'), 'utf8');
-  expect(output).toContain('createBootstrappedControlPlane');
   const chunks: Buffer[] = [];
   server.stdout!.on('data', (chunk) => chunks.push(chunk));
   await new Promise<void>((resolveReady, reject) => {

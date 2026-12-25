@@ -4,12 +4,11 @@ Phase 2's minimal loopback control-plane vertical slice. It owns queue state and
 
 ## Run
 
-From the repository root, install the locked workspace dependencies and build the controller:
+From the repository root, install the locked workspace dependencies and run the controller from source:
 
 ```sh
 bun install --no-save
-node apps/control-plane/scripts/build.mjs
-KARAOKE_TOKEN=change-me KARAOKE_ROOM_ID=local node apps/control-plane/dist/apps/control-plane/src/server.js
+KARAOKE_TOKEN=change-me KARAOKE_ROOM_ID=local bun apps/control-plane/src/server.ts
 ```
 
 For the complete friend-facing developer workflow, including token generation and the Firefox build, use `./scripts/karaoke-dev.sh run` and follow [Develop from source](../../README.md#develop-from-source-macos-or-linux).
