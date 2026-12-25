@@ -8,14 +8,7 @@ export default defineConfig({
     test: {
         projects: [
             'players/firefox-extension/vitest.config.mts',
-            {
-                test: {
-                    name: '@karaoke/control-plane',
-                    root: path.join(repoRoot, 'apps/control-plane'),
-                    include: ['tests/**/*.test.ts'],
-                    environment: 'node',
-                },
-            },
+            'apps/control-plane/vitest.config.ts',
             {
                 test: {
                     name: '@karaoke/playback-protocol',
