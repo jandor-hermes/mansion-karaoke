@@ -67,7 +67,7 @@ export async function assemble(context) {
   await context.compile(executable);
   chmodSync(executable, 0o755);
   await context.copyExtension(resources);
-  copyFileSync(join(context.root, 'packaging/macos/AppIcon.icns'), join(resources, 'AppIcon.icns'));
+  copyFileSync(join(context.root, 'packaging/host/AppIcon.icns'), join(resources, 'AppIcon.icns'));
   // Loose files directly in Contents would break the signature, so these go in Resources too.
   for (const file of ['LICENSE', 'NOTICE.md']) copyFileSync(join(context.root, file), join(resources, file));
 

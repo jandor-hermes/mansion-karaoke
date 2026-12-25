@@ -90,7 +90,7 @@ export async function assemble(context) {
   await context.copyExtension(folder);
 
   const files = {
-    'packaging/macos/AppIcon.iconset/icon_256x256.png': 'mansion-karaoke.png',
+    'packaging/host/AppIcon.png': 'mansion-karaoke.png',
     LICENSE: 'LICENSE',
     'NOTICE.md': 'NOTICE.md',
     'FRIEND_SETUP_LINUX.md': 'FRIEND_SETUP_LINUX.md',
