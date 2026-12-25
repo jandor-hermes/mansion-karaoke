@@ -4,6 +4,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createBootstrappedControlPlane, type BootstrapOptions } from '../bootstrap.js';
 import { autoKjStartupDefault, lanIPv4Addresses } from '../index.js';
+import { installAdBlocker } from './ad-blocker.js';
 import { prepareExtension } from './extension-bundle.js';
 import { installedFirefox, installFirefox } from './firefox-install.js';
 import { FirefoxSession } from './firefox-session.js';
@@ -83,6 +84,14 @@ export async function runHost(env: Env, youtubeiClient: BootstrapOptions['youtub
             executable = result;
         }
 
+        const profileDir = join(stateDir, 'profile');
+        // Nice to have: the party goes ahead without it, and the next launch tries again.
+        const adBlocker = installAdBlocker(profileDir).then(
+            (installed) => { if (installed) console.log('uBlock Origin installed'); },
+            (error) => console.error('continuing without uBlock Origin', error),
+        );
+        if (await Promise.race([adBlocker.then(() => 'ready'), quitRequested]) !== 'ready') return 0;
+
         const lanAddress = env.KARAOKE_LAN_ADDRESS ?? await defaultRouteAddress();
         let connected!: () => void;
         const playerConnected = new Promise<void>((resolve) => { connected = resolve; });
@@ -103,7 +112,7 @@ export async function runHost(env: Env, youtubeiClient: BootstrapOptions['youtub
         await prepareExtension(source, extensionDir, { port: Number(new URL(plane.url).port), token });
 
         page.status = { state: 'working', message: 'Opening the karaoke screen…' };
-        firefox = new FirefoxSession({ executable, profileDir: join(stateDir, 'profile'), extensionDir, headless: env.MANSION_HEADLESS === '1', log: (message) => console.log(message) });
+        firefox = new FirefoxSession({ executable, profileDir, extensionDir, headless: env.MANSION_HEADLESS === '1', log: (message) => console.log(message) });
         const started = firefox.start().then(() => Promise.race([
             playerConnected.then(() => true),
             new Promise<never>((_, reject) => setTimeout(() => reject(new Error('The karaoke player did not connect. Open Mansion Karaoke again to retry.')), 45_000).unref()),

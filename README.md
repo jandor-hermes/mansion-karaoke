@@ -7,7 +7,7 @@ A local-network karaoke host for house parties. A controller runs on one compute
 There are three ways to run Mansion Karaoke:
 
 - **Mac app (private beta)** — a self-contained macOS app that hosts a party without a developer checkout. It requires macOS 13.0 or newer (the app build target).
-- **All-in-one app for Linux, Windows and macOS (in testing, not yet published)** — one download with nothing to set up. On first launch it fetches its own copy of Firefox from Mozilla, loads the player and connects it. Your normal Firefox is never touched. See the [Linux](FRIEND_SETUP_LINUX.md), [Windows](FRIEND_SETUP_WINDOWS.md) and [Mac](FRIEND_SETUP_MACOS.md) guides.
+- **All-in-one app for Linux, Windows and macOS (in testing, not yet published)** — one download with nothing to set up. On first launch it fetches its own copy of Firefox and the uBlock Origin ad blocker from Mozilla, loads the player and connects it. Your normal Firefox is never touched. See the [Linux](FRIEND_SETUP_LINUX.md), [Windows](FRIEND_SETUP_WINDOWS.md) and [Mac](FRIEND_SETUP_MACOS.md) guides.
 - **Run from source (macOS or Linux)** — the developer workflow below builds and runs the controller and Firefox player from a clone. This is the path for contributors and for those running on Linux today.
 
 ## Quick start (Mac app)

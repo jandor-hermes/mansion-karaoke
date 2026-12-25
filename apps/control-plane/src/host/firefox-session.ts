@@ -13,6 +13,8 @@ const PREFERENCES: Record<string, boolean | number | string> = {
     'devtools.chrome.enabled': true,
     'devtools.debugger.remote-enabled': true,
     'devtools.debugger.prompt-connection': false,
+    // Enable add-ons placed in this profile (uBlock Origin) without asking.
+    'extensions.autoDisableScopes': 14,
     'browser.shell.checkDefaultBrowser': false,
     'browser.aboutwelcome.enabled': false,
     'browser.startup.page': 0,

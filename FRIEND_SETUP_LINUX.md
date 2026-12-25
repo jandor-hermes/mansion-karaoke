@@ -16,7 +16,7 @@ You need an ordinary desktop Linux (one that can already run Firefox), internet 
 
 ## The first launch
 
-1. The app downloads Firefox from Mozilla (about 95 MB). A page in your normal browser shows the progress. Later launches skip this.
+1. The app downloads Firefox from Mozilla (about 95 MB). A page in your normal browser shows the progress. Later launches skip this. It also adds the uBlock Origin ad blocker to that private copy only. If YouTube refuses to play videos because of it, open **Add-ons and themes** in the karaoke window's menu and turn it off.
 2. Firefox opens and shows Mozilla's terms once. Read and accept them.
 3. The karaoke screen appears with a **join QR code**. You are ready.
 

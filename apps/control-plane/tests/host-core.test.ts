@@ -4,6 +4,7 @@ import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { installAdBlocker } from '../src/host/ad-blocker.js';
 import { DebuggerClient } from '../src/host/debugger-client.js';
 import { prepareExtension } from '../src/host/extension-bundle.js';
 import { findChecksum, firefoxDir, installFirefox, installedFirefox, parseReleaseUrl } from '../src/host/firefox-install.js';
@@ -76,6 +77,30 @@ describe('Firefox install', () => {
         expect(() => parseReleaseUrl('http://cdn.mozilla.net/pub/firefox/releases/160.0/x')).toThrow();
         expect(parseReleaseUrl('https://cdn.mozilla.net/pub/firefox/releases/160.0/win64/en-US/Firefox%20Setup%20160.0.exe').file).toBe('win64/en-US/Firefox Setup 160.0.exe');
         expect(() => findChecksum(`${digest}  other`, file)).toThrow(/checksum/);
+    });
+});
+
+describe('ad blocker', () => {
+    const contents = Buffer.from('pretend add-on');
+    const hash = `sha256:${createHash('sha256').update(contents).digest('hex')}`;
+    const url = 'https://addons.mozilla.org/firefox/downloads/file/1/ublock.xpi';
+    const fetcher = (file: object) => vi.fn(async (address: string) => address === url
+        ? new Response(new Uint8Array(contents))
+        : Response.json({ guid: 'uBlock0@raymondhill.net', current_version: { file } })) as unknown as typeof fetch;
+    const installed = () => join(dir, 'extensions/uBlock0@raymondhill.net.xpi');
+
+    it('is installed once, so removing it in Firefox sticks', async () => {
+        expect(await installAdBlocker(dir, fetcher({ url, hash }))).toBe(true);
+        expect(await readFile(installed())).toEqual(contents);
+        await rm(installed());
+        expect(await installAdBlocker(dir, fetcher({ url, hash }))).toBe(false);
+        await expect(access(installed())).rejects.toThrow();
+    });
+    it('rejects damaged or foreign downloads and tries again next time', async () => {
+        await expect(installAdBlocker(dir, fetcher({ url, hash: `sha256:${'0'.repeat(64)}` }))).rejects.toThrow(/damaged/);
+        await expect(installAdBlocker(dir, fetcher({ url: 'https://example.com/x.xpi', hash }))).rejects.toThrow(/Unexpected/);
+        await expect(access(installed())).rejects.toThrow();
+        expect(await installAdBlocker(dir, fetcher({ url, hash }))).toBe(true);
     });
 });
 

@@ -32,7 +32,7 @@ Leave the firewall on. If you chose the wrong answer, search the Start menu for 
 
 ## 5. First launch
 
-A page in your browser shows progress while the app downloads its own copy of Firefox from Mozilla (about 95 MB, first launch only). Your usual browser, its settings and your shortcuts are not changed.
+A page in your browser shows progress while the app downloads its own copy of Firefox from Mozilla (about 95 MB, first launch only). Your usual browser, its settings and your shortcuts are not changed. It also adds the uBlock Origin ad blocker to that private copy only. If YouTube refuses to play videos because of it, open **Add-ons and themes** in the karaoke window's menu and turn it off.
 
 The karaoke window then opens. Firefox shows Mozilla's terms once; read and accept them to continue. When the QR code appears, guests can scan it to join and add songs.
 
