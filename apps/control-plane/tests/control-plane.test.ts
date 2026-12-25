@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { connect } from 'node:net';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
+import { MAX_QUEUE } from '../src/party.js';
 
 const videoIds: Record<string, string> = {
     first: 'dQw4w9WgXcQ', second: 'M7lc1UVf-VE', third: '9bZkp7q19f0', fourth: 'kJQP7kiw5Fk',
@@ -108,6 +109,44 @@ describe('local control-plane vertical slice', () => {
             expect(response.status, field).toBe(400);
         }
         expect((await json(await request(plane, '/status'))).current).toBeNull();
+    });
+
+    it('rejects oversized song details', async () => {
+        const plane = await start();
+        const limits = { title: 500, channel: 500, duration: 50, thumbnail: 1000, requestedBy: 100 };
+        for (const [field, limit] of Object.entries(limits)) {
+            const add = (length: number) => request(plane, '/queue', {
+                method: 'POST',
+                body: JSON.stringify({ ...item('first', `item-${field}-${length}`), [field]: 'x'.repeat(length) }),
+            });
+            expect((await add(limit)).status, field).toBe(201);
+            expect((await add(limit + 1)).status, field).toBe(400);
+        }
+    });
+
+    it('refuses a request body over 64 KB and keeps serving', async () => {
+        const plane = await start();
+        const body = JSON.stringify({ ...item('first'), title: 'x'.repeat(64 * 1024) });
+        const declared = await request(plane, '/queue', { method: 'POST', body });
+        expect(declared.status).toBe(413);
+
+        // A stream has no declared length.
+        const stream = new Blob([body]).stream();
+        const streamed = await request(plane, '/queue', { method: 'POST', body: stream, duplex: 'half' } as RequestInit);
+        expect(streamed.status).toBe(413);
+        expect((await json(await request(plane, '/status'))).current).toBeNull();
+    });
+
+    it('answers 409 when the queue is full', async () => {
+        const plane = await start();
+        const add = (id: number, path = '/queue') => request(plane, path, { method: 'POST', body: JSON.stringify(item('first', `item-${id}`)) });
+        for (let id = 0; id <= MAX_QUEUE; id++) expect((await add(id)).status).toBe(201);
+        expect((await add(999)).status).toBe(409);
+        expect((await add(999, '/queue/next')).status).toBe(409);
+        // A retry of a song that did get in still succeeds.
+        expect((await add(MAX_QUEUE)).status).toBe(200);
+        await request(plane, '/control/skip', { method: 'POST' });
+        expect((await add(999)).status).toBe(201);
     });
 
     it('advances on ended, then skip advances to the next queued item', async () => {

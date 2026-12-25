@@ -410,6 +410,27 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('queue-status')!.textContent).toBe('');
     });
 
+    it('says when the queue is full and lets the guest try again', async () => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path) => {
+                if (path === '/status') return response(200, { current: null, queue: [], history: [], playback: {} });
+                if (path === '/search') return response(200, { items: [{ id: 'song-id', title: 'Song' }] });
+                return response(409);
+            },
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+
+        const add = page.nodes.get('results')!.children[0]!.querySelector('.quick-add')!;
+        add.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toContain('The queue is full');
+        expect(add.disabled).toBe(false);
+    });
+
     it('uses the shared observed playback state for every phone and restores controls after a failed command', async () => {
         const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'paused', error: null, connected: true, volume: .5 } };
         const resumeRequest = deferred<any>();

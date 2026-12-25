@@ -14,6 +14,8 @@ import type { SearchAdapter } from './search.js';
 import type { SuggestionAdapter } from './suggest.js';
 
 const MAX_SUGGESTIONS = 8;
+/** Every song a guest adds is sent to every phone on each poll, so keep requests small. */
+const MAX_BODY_BYTES = 64 * 1024;
 const INVALID_ITEM = 'valid itemId, videoId, and string metadata required';
 
 type Reply = [status: number, body?: unknown];
@@ -40,19 +42,29 @@ const queueItemSchema = z.object({
     itemId: itemIdSchema,
     videoId: videoIdSchema,
     pitchSemitones: pitchSemitonesSchema,
-    title: z.string().optional(),
-    channel: z.string().optional(),
-    duration: z.string().optional(),
-    thumbnail: z.string().optional(),
-    requestedBy: z.string().optional(),
+    title: z.string().max(500).optional(),
+    channel: z.string().max(500).optional(),
+    duration: z.string().max(50).optional(),
+    thumbnail: z.string().max(1000).optional(),
+    requestedBy: z.string().max(100).optional(),
 });
+
+const bodyTooLarge = () => new HttpError(413, 'request too large');
 
 /** The parsed JSON body, which may be anything: check each field before use.
  * For a null body, reading a field throws, which the client sees as a 400. */
 async function readBody(request: IncomingMessage): Promise<Record<string, unknown>> {
-    let data = '';
-    for await (const chunk of request) data += chunk;
-    return data ? JSON.parse(data) : {};
+    if (Number(request.headers['content-length']) > MAX_BODY_BYTES) throw bodyTooLarge();
+    const chunks: Buffer[] = [];
+    let size = 0;
+    // Destroying the request on an early exit would also lose the 413 answer.
+    const body: AsyncIterable<Buffer> = request.iterator({ destroyOnReturn: false });
+    for await (const chunk of body) {
+        size += chunk.length;
+        if (size > MAX_BODY_BYTES) throw bodyTooLarge();
+        chunks.push(chunk);
+    }
+    return size ? JSON.parse(Buffer.concat(chunks).toString()) : {};
 }
 
 async function readQueueItem(request: IncomingMessage, error: string): Promise<QueueItem> {

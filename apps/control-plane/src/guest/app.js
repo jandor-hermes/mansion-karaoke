@@ -513,6 +513,10 @@
         try {
             const response = await api(path, { method: 'POST', body: JSON.stringify(payload) });
             if (response.status === 401) return forgetToken('Your party token expired.');
+            if (response.status === 409) {
+                showToast('The queue is full. Try again after a few songs.', true);
+                return;
+            }
             if (!response.ok) throw new Error('Request failed');
             succeeded = true;
             const verb =

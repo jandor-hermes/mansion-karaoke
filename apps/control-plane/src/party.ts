@@ -29,6 +29,8 @@ const ONLINE_CHECK_MS = 2_000;
 /** Errors about the player itself, which the next song would hit as well. */
 const PLAYER_ERROR_CODES = new Set(['AUTOPLAY', 'COMMAND_FAILED']);
 const MAX_HISTORY = 100;
+/** Far more than a night of singing; stops one phone from flooding the party. */
+export const MAX_QUEUE = 200;
 const MAX_ACCEPTED_EVENTS = 512;
 
 export type QueueItem = {
@@ -125,6 +127,7 @@ export class Party {
     /** Adds a song where Auto-KJ wants it; null if it is already here. */
     add(song: QueueItem) {
         if (this.has(song.itemId)) return null;
+        this.requireRoom();
         const entry = this.enter(song, this.autoKjEnabled ? 'auto' : 'off');
         const playing = !this.current;
         let position = 0;
@@ -142,6 +145,7 @@ export class Party {
     /** Puts a song at the front of the queue; false if it is already here. */
     playNext(song: QueueItem): boolean {
         if (this.has(song.itemId)) return false;
+        this.requireRoom();
         const entry = this.enter(song, 'manual');
         if (this.current) this.queue.unshift(entry);
         else this.start(entry);
@@ -455,6 +459,10 @@ export class Party {
             arrivalSequence: ++this.arrivals,
             placement,
         };
+    }
+
+    private requireRoom(): void {
+        if (this.queue.length >= MAX_QUEUE) throw new PartyError('conflict', 'queue is full');
     }
 
     private isCurrent(itemId: string): boolean {

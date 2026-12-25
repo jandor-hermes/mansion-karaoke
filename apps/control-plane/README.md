@@ -42,8 +42,10 @@ CORS: the control plane allows the Firefox extension origin plus same-LAN `http:
 
 ## API
 
-- `POST /queue` — enqueue a song; accepts `{ "itemId": "song-1", "videoId": "YouTubeId", "title": "optional", "channel": "optional", "duration": "optional", "thumbnail": "optional", "requestedBy": "optional display name" }` (duplicate item IDs are idempotent)
-- `POST /queue/next` — put a song at the front of the waiting queue; starts immediately when idle
+Request bodies over 64 KB are refused with `413`.
+
+- `POST /queue` — enqueue a song; accepts `{ "itemId": "song-1", "videoId": "YouTubeId", "title": "optional", "channel": "optional", "duration": "optional", "thumbnail": "optional", "requestedBy": "optional display name" }` (duplicate item IDs are idempotent). Returns `400` if a text field is too long and `409` when 200 songs are waiting
+- `POST /queue/next` — put a song at the front of the waiting queue; starts immediately when idle. Has the same limits as `POST /queue`
 - `POST /queue/play-now` — interrupt and play a new song immediately while preserving the waiting queue
 - `POST /queue/play` — JSON `{ "itemId": "song-1" }`; play an existing queued item immediately while preserving the relative order of every other waiting item
 - `POST /queue/clear` — clears all waiting items without interrupting the currently playing song or changing history
