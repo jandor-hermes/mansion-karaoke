@@ -18,7 +18,7 @@ async function detach(mount: string, run: RunCommand): Promise<void> {
 }
 
 export const macos: HostPlatform = {
-    // Not the Swift app's "Mansion Karaoke" folder.
+    // Not "Mansion Karaoke": the retired Swift app left its files there.
     stateDir: (_env, home) => path.join(home, 'Library/Application Support/Mansion Karaoke Host'),
 
     // One universal build covers both CPUs.

@@ -10,7 +10,6 @@ node_modules
 
 apps/control-plane/dist/
 players/firefox-extension/dist/
-packaging/macos/release/
 players/firefox-extension/bun.lock
 
 # Personal Claude Code instructions
