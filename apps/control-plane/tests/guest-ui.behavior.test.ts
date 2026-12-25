@@ -1123,13 +1123,13 @@ describe('adding songs from the action sheet', () => {
 
 describe('songs that are already queued', () => {
     const queued = (videoId: string, requestedBy?: string) => ({ itemId: 'q-' + videoId, videoId, title: videoId, requestedBy, pitchSemitones: 0 });
-    async function bootSearch(initial: any) {
+    async function bootSearch(initial: any, results = ['playing', 'sarahs', 'mine', 'fresh'].map((id) => ({ id, title: id }))) {
         const state = { status: { history: [], playback: { state: 'playing', connected: true, volume: .75 }, ...initial } };
         const posts: Array<{ path: string, body: any }> = [];
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async (path, init) => {
-                if (path === '/search') return response(200, { items: ['playing', 'sarahs', 'mine', 'fresh'].map((id) => ({ id, title: id })) });
+                if (path === '/search') return response(200, { items: results });
                 if (path !== '/status') posts.push({ path, body: JSON.parse(String(init?.body)) });
                 return response(200, path === '/status' ? state.status : { position: 2 });
             },
@@ -1179,6 +1179,24 @@ describe('songs that are already queued', () => {
         expect(page.posts.map(({ path }) => path)).toEqual(['/queue', '/queue/remove']);
         expect(page.posts[1]!.body.itemId).toBe(page.posts[0]!.body.itemId);
         expect(add).toMatchObject({ textContent: '＋', disabled: false });
+    });
+
+    it('warns about another version of a queued or playing song', async () => {
+        const page = await bootSearch({
+            current: { ...queued('v1', 'Bob'), title: 'Adele - Hello (Karaoke Version)' },
+            queue: [{ ...queued('v2', 'Sarah'), title: 'ABBA - Dancing Queen (Karaoke Version)' }],
+        }, [
+            { id: 'v3', title: 'Hello - Adele | Karaoke Version | KaraFun' },
+            { id: 'v4', title: 'DANCING QUEEN - ABBA (HD Karaoke)' },
+            { id: 'v5', title: 'Lionel Richie - Hello (Karaoke Version)' },
+        ]);
+        expect(page.html()[0]).toContain('Another version is playing now');
+        expect(page.html()[1]).toContain('Another version already queued by Sarah');
+        expect(page.html()[2]).not.toContain('already');
+        page.rows()[1]!.querySelector('.quick-add')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added — another version already queued by Sarah.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
     });
 
     it('adds other songs without a warning', async () => {
