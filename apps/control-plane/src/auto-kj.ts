@@ -149,9 +149,9 @@ export function chooseNextIndex(
 }
 
 /** The order `queue` will really play in, applying the playback guard at every step. */
-export function playOrder(queue: readonly SchedulingItem[], currentSingerKey: string | null, state: SchedulerState): SchedulingItem[] {
+export function playOrder<Item extends SchedulingItem>(queue: readonly Item[], currentSingerKey: string | null, state: SchedulerState): Item[] {
     const waiting = [...queue];
-    const order: SchedulingItem[] = [];
+    const order: Item[] = [];
     let previous = currentSingerKey;
     while (waiting.length > 0) {
         const [next] = waiting.splice(chooseNextIndex(waiting, previous, state), 1);
