@@ -40,7 +40,7 @@ The source workflow is a single shell script that runs unmodified in Bash on bot
 Prerequisites:
 
 - **Bun** exactly **1.3.13** — install from <https://bun.sh>. The launcher looks for it in `~/.bun/bin` and rejects other versions.
-- **Node.js** 22.2 or newer (builds and launcher tests run with plain `node`, and packaging the all-in-one app needs a recent version).
+- **Node.js** 24 or newer (builds and launcher tests run with plain `node`).
 - **openssl** — used to generate the random party token on first run.
 - **Firefox** — required to load the player extension and actually play songs.
 
