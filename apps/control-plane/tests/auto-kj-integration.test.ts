@@ -182,3 +182,44 @@ describe('Auto-KJ integration', () => {
         expect(order).toEqual(['Jordan', 'Athena', 'Casey', 'Jordan', 'Casey', 'Jordan']);
     });
 });
+
+describe('upcoming songs', () => {
+    const add = (plane: ControlPlane, name: string, requestedBy: string, duration?: string) => request(plane, '/queue', { method: 'POST', body: JSON.stringify({ ...song(name, requestedBy), ...(duration ? { duration } : {}) }) });
+    const upcoming = async (plane: ControlPlane) => (await json(await request(plane, '/status'))).upcoming;
+
+    it('estimates waits from song lengths and the position in the current song', async () => {
+        const now = { value: 1_000_000 };
+        const plane = await start({ now: () => now.value });
+        await add(plane, 'a', 'Ann', '3:00');
+        await add(plane, 'b', 'Bob', '1:00:00');
+        await add(plane, 'c', 'Cat');
+        await add(plane, 'd', 'Dee', '2:00');
+        const waits = async () => (await upcoming(plane)).map((entry: any) => entry.startsInSeconds);
+        expect(await waits()).toEqual([180, 3780, 4020]);
+
+        const { activeCommand } = await json(await request(plane, '/status'));
+        const event = (type: string, sequence: number, position: number) => request(plane, '/events', { method: 'POST', body: JSON.stringify({ ...activeCommand, type, sequence, position, timestamp: 1 }) });
+        await event('playing', 1, 10);
+        now.value += 50_000;
+        expect((await waits())[0]).toBe(120);
+        await event('paused', 2, 60);
+        now.value += 50_000;
+        expect((await waits())[0]).toBe(120);
+        await event('playing', 3, 60);
+        now.value += 600_000;
+        expect((await waits())[0]).toBe(0);
+    });
+
+    it('lists songs in the order they will really play', async () => {
+        const plane = await start();
+        for (const name of ['a1', 'a2', 'a3']) await add(plane, name, 'Ann');
+        await add(plane, 'b1', 'Bob');
+        const predicted = (await upcoming(plane)).map((entry: any) => entry.itemId);
+        const played: string[] = [];
+        for (let i = 0; i < 3; i++) {
+            await endCurrent(plane);
+            played.push((await json(await request(plane, '/status'))).current.itemId);
+        }
+        expect(played).toEqual(predicted);
+    });
+});

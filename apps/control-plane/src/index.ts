@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { itemIdSchema, pitchSemitonesValueSchema, videoIdSchema, playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src/index.js';
 import { createUnavailableSearchAdapter, type SearchAdapter } from './search.js';
 import { guestPage, guestWorker } from './guest-ui.js';
-import { chooseInsertionIndex, chooseNextIndex, normalizeSinger, type Placement, type SchedulerState, type SchedulingItem } from './auto-kj.js';
+import { chooseInsertionIndex, chooseNextIndex, normalizeSinger, playOrder, type Placement, type SchedulerState, type SchedulingItem } from './auto-kj.js';
+import { songSeconds } from './song-duration.js';
 import { homedir } from 'node:os';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
@@ -130,6 +131,8 @@ export function createControlPlane(options: Options): ControlPlane {
     let failedSongsInARow = 0;
     const playback: { state: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'; error: string | null; lastSeen: number | null; volume: number } = { state: 'idle', error: null, lastSeen: null, volume: .75 };
     let desiredPaused = false;
+    /** Last reported position in the current song; `at` is null while it is not moving. */
+    let progress: { seconds: number; at: number | null } = { seconds: 0, at: null };
     let lastEventSequence = 0;
     const acceptedEvents = new Set<string>();
     let server: Server | undefined;
@@ -189,7 +192,7 @@ export function createControlPlane(options: Options): ControlPlane {
     };
 
     const issue = (command: PlaybackCommand) => {
-        if (command.type === 'play') { lastEventSequence = 0; activeCommand = command; loadingDeadline = { commandId: command.commandId, at: now() + 30_000 }; playback.state = 'loading'; playback.error = null; desiredPaused = false; }
+        if (command.type === 'play') { lastEventSequence = 0; progress = { seconds: 0, at: null }; activeCommand = command; loadingDeadline = { commandId: command.commandId, at: now() + 30_000 }; playback.state = 'loading'; playback.error = null; desiredPaused = false; }
         if (command.type === 'pause') desiredPaused = true;
         if (command.type === 'resume') desiredPaused = false;
         if (command.type === 'setVolume') playback.volume = command.volume;
@@ -220,6 +223,17 @@ export function createControlPlane(options: Options): ControlPlane {
     const skip = (reason: CompletionReason = 'skipped') => { if (current) { issue(commandFor('skip')); remember(current, reason); const previousSinger = singerOfCurrent(); current = null; playback.state = 'idle'; playback.error = null; startNext(previousSinger); } };
     // Decided here because phone clocks can be far off from this one.
     const playerConnected = () => playback.lastSeen !== null && now() - playback.lastSeen <= PLAYER_SILENCE_MS;
+    /** Waiting songs in the order they will play, with the estimated wait for each. */
+    const upcoming = () => {
+        const order = autoKjEnabled ? playOrder(asSchedulingItems(queue), singerOfCurrent(), singerState) : queue;
+        const elapsed = progress.seconds + (progress.at === null ? 0 : (now() - progress.at) / 1000);
+        let startsInSeconds = current ? Math.max(0, songSeconds(current.duration) - elapsed) : 0;
+        return order.map(({ itemId }) => {
+            const entry = { itemId, startsInSeconds: Math.round(startsInSeconds) };
+            startsInSeconds += songSeconds(queue.find((item) => item.itemId === itemId)?.duration);
+            return entry;
+        });
+    };
     const skippingFailedSong = () => failedSong !== null && playback.state === 'error' && failedSong.commandId === activeCommand?.commandId;
     /** The player polls constantly, so checking on each request needs no timer. */
     const advancePastFailedSong = () => {
@@ -267,7 +281,7 @@ export function createControlPlane(options: Options): ControlPlane {
         advancePastFailedSong();
         try {
             if (request.method === 'GET' && urlObject.pathname === '/join-info') return send(response, 200, { joinUrl: joinUrl() });
-            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), history, sequence, playback: { ...playback, connected: playerConnected(), skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
+            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), upcoming: upcoming(), history, sequence, playback: { ...playback, connected: playerConnected(), skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
             if (request.method === 'POST' && urlObject.pathname === '/search') {
                 const value = await body(request) as { query?: unknown; continuation?: unknown };
                 if (typeof value.query !== 'string' || value.query.trim().length === 0) return send(response, 400, { error: 'query required' });
@@ -393,6 +407,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 if (acceptedEvents.size > 512) acceptedEvents.delete(acceptedEvents.values().next().value!);
                 playback.lastSeen = now();
                 if (event.type !== 'ready') playback.state = event.type;
+                if (event.type === 'playing' || event.type === 'paused') progress = { seconds: event.position ?? 0, at: event.type === 'playing' ? now() : null };
                 if (event.type === 'error') {
                     playback.error = event.message; loadingDeadline = null;
                     const canSkip = !PLAYER_ERROR_CODES.has(event.code) && failedSongsInARow < MAX_FAILED_SONGS_IN_A_ROW;

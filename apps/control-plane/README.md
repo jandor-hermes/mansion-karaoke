@@ -56,7 +56,7 @@ CORS: the control plane allows the Firefox extension origin plus same-LAN `http:
 - `POST /events` — accepts schemas from `packages/playback-protocol` (an `ended` event for the current item advances the queue)
 - `POST /control/pause`, `/control/resume`, `/control/skip`
 - `POST /control/volume` — JSON `{ "volume": 0.0..1.0 }`
-- `GET /status` — current item, queued items, and command sequence
+- `GET /status` — current item, queued items, `upcoming` (queued items in real play order, with the estimated wait for each), and command sequence
 - `POST /search` — JSON `{ "query": "karaoke", "continuation": "optional-token" }`; delegates to an injected search adapter. Without one, returns `503 { "error": "search_not_configured" }`.
 - `GET /suggest?q=...` — no-key YouTube autocomplete suggestions; authenticated like the other API routes.
 

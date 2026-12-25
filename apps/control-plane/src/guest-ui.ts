@@ -40,6 +40,9 @@ export function guestPage(roomId: string): string {
   .now-copy b,.now-copy span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
   .now-copy b { font-size:.88rem; }
   .now-copy span { color:var(--muted); font-size:.74rem; }
+  .turn { display:block; width:100%; height:44px; margin-top:.45rem; padding:0 .8rem; border-radius:.6rem; background:var(--raised); color:var(--text); text-align:left; font-size:.9rem; font-weight:700; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .turn.soon { background:var(--accent); color:#16080d; font-weight:800; }
+  .has-turn .search-wrap { top:calc(10.2rem + env(safe-area-inset-top)); }
   main { max-width:720px; margin:auto; padding:.85rem; }
   .panel { display:none; }
   .panel.active { display:block; }
@@ -77,6 +80,8 @@ export function guestPage(roomId: string): string {
   .history-list { display:grid; gap:.4rem; }
   .history-item { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.6rem; padding:.65rem; border-radius:.65rem; background:#151515; color:var(--muted); }
   .queued { display:grid; grid-template-columns:2rem minmax(0,1fr) 44px; gap:.45rem .55rem; align-items:start; background:var(--surface); padding:.65rem .55rem; border-radius:.7rem; }
+  .queued.mine { box-shadow:inset 3px 0 0 var(--accent); }
+  .queued.mine .queue-requester { color:var(--accent); font-weight:700; }
   .position { color:var(--muted); text-align:center; font-weight:700; line-height:1.35; }
   .queued .title { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
   .queued .sub { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.35; }
@@ -140,6 +145,7 @@ export function guestPage(roomId: string): string {
 <header>
   <div class="topline"><strong>🎤 Karaoke</strong><span class="room" id="guest-name"></span><span class="room">${room}</span><button id="change-token" class="secondary change-token" type="button">Profile</button></div>
   <div class="now-strip"><span class="pulse"></span><div class="now-copy" id="now-playing"><b>Nothing playing</b><span>Search for a song</span></div></div>
+  <button class="turn" id="turn" type="button" hidden></button>
 </header>
 <main>
   <section class="panel active" id="search-panel">
@@ -218,7 +224,7 @@ export function guestPage(roomId: string): string {
   const forgetToken = (message) => { token=null; stopWorker(); try{localStorage.removeItem(tokenKey);localStorage.removeItem(legacyTokenKey);}catch{} showGate(message,true); };
   const playerOffline = 'The TV player is disconnected. Ask the host to check it.';
   const showDisconnected = () => { if(token&&guestName){$('auth-gate').hidden=true;$('controller-shell').hidden=false;$('guest-name').textContent=guestName;} setStatus('control-status','Can’t reach the party — retrying. Check that your phone is on the party Wi-Fi.',true); };
-  const validateToken = async () => { try { const response=await api('/status'); if(response.status===401){forgetToken('That party token was not accepted.');return false;} if(!response.ok)throw new Error('Could not connect.'); $('auth-gate').hidden=true; $('controller-shell').hidden=false;$('guest-name').textContent=guestName;try{localStorage.setItem(tokenKey,token);localStorage.setItem(nameKey,guestName);localStorage.removeItem(legacyTokenKey);}catch{} handleStatus(await response.json()); if(startWorker())stopFallbackPolling();else startFallbackPolling(); return true; } catch(error){ showDisconnected(); return false; } };
+  const validateToken = async () => { try { const response=await api('/status'); if(response.status===401){forgetToken('That party token was not accepted.');return false;} if(!response.ok)throw new Error('Could not connect.'); $('auth-gate').hidden=true; $('controller-shell').hidden=false;$('guest-name').textContent=guestName;try{localStorage.setItem(tokenKey,token);localStorage.setItem(nameKey,guestName);localStorage.removeItem(legacyTokenKey);}catch{} lastStatus='';lastQueue=''; handleStatus(await response.json()); if(startWorker())stopFallbackPolling();else startFallbackPolling(); return true; } catch(error){ showDisconnected(); return false; } };
   $('token-form').addEventListener('submit',async(event)=>{event.preventDefault();const enteredName=$('name-input').value.trim();const value=$('token-input').value.trim();if(!enteredName){setStatus('token-status','Enter your name.',true);return;}if(!value){setStatus('token-status','Enter a party token.',true);return;}guestName=enteredName;token=value;setStatus('token-status','Joining…');$('token-save').disabled=true;await validateToken();$('token-save').disabled=false;});
   $('change-token').addEventListener('click',()=>{ $('profile-guest').textContent=guestName?('Singing as '+guestName):'Not signed in yet.'; $('profile-dialog').showModal(); });
   $('profile-cancel').addEventListener('click',()=>$('profile-dialog').close());
@@ -263,10 +269,34 @@ export function guestPage(roomId: string): string {
 
   const itemDetails = (item) => [item.channel,item.duration,item.requestedBy?'Requested by '+item.requestedBy:''].filter(Boolean).map(esc).join(' · ');
   const queueSource = (item) => [item.channel,item.duration].filter(Boolean).map(esc).join(' · ');
-  const queueRequester = (item) => item.requestedBy?'Requested by '+item.requestedBy:'';
+  // Same rule the controller uses to tell singers apart.
+  const singerKey = (name) => String(name||'').trim().replace(/\\s+/g,' ').toLowerCase();
+  const isMine = (item) => !!item&&!!singerKey(guestName)&&singerKey(item.requestedBy)===singerKey(guestName);
+  const queueRequester = (item) => isMine(item)?'Your song':item.requestedBy?'Requested by '+item.requestedBy:'';
+  const waitText = (seconds) => seconds<60?'less than a minute':'about '+Math.round(seconds/60)+' min';
+  const pageTitle = document.title;
+  let alertedItemId = null;
+  const renderTurn = (status) => {
+    const upcoming=status.upcoming||[];
+    const index=upcoming.findIndex(entry=>isMine((status.queue||[]).find(item=>item.itemId===entry.itemId)));
+    const singing=isMine(status.current),next=!singing&&index===0;
+    const text=singing?'🎤 You’re up — sing!':index<0?'':next?'🎤 You’re next — '+waitText(upcoming[0].startsInSeconds):'You’re up in '+(index+1)+' songs, '+waitText(upcoming[index].startsInSeconds);
+    const node=$('turn');
+    node.hidden=!text;
+    if(node.textContent!==text)node.textContent=text;
+    node.classList.toggle('soon',singing||next);
+    $('controller-shell').classList.toggle('has-turn',!!text);
+    document.title=singing?'🎤 You’re up!':next?'🎤 You’re next!':pageTitle;
+    if(!next){if(!singing)alertedItemId=null;return;}
+    if(alertedItemId===upcoming[0].itemId)return;
+    alertedItemId=upcoming[0].itemId;
+    if(typeof navigator==='object'&&navigator&&typeof navigator.vibrate==='function')navigator.vibrate([200,100,200]);
+    if($('toast').hidden)showToast('You’re next! Get ready to sing.');
+  };
+  $('turn').addEventListener('click',()=>showPanel('queue'));
   const signedPitch = (value) => { const n=Number(value)||0; return n<0?'−'+Math.abs(n):String(n); };
   const pitchLabel = (value) => 'Key: '+signedPitch(value);
-  const queueCard = (item,index,total) => '<div class="queued"><span class="position">'+(index+1)+'</span><button class="queue-main" type="button" data-item-id="'+esc(item.itemId)+'" aria-label="More actions for '+esc(item.title||item.videoId)+'"><span class="title">'+esc(item.title||item.videoId)+'</span><span class="sub queue-source">'+queueSource(item)+'</span><span class="sub queue-requester">'+esc(queueRequester(item))+'</span>'+(Number(item.pitchSemitones||0)===0?'':'<span class="queue-key">Key '+signedPitch(item.pitchSemitones)+'</span>')+'</button><button class="secondary queue-more" type="button" data-item-id="'+esc(item.itemId)+'" aria-label="More actions for '+esc(item.title||item.videoId)+'">⋯</button></div>';
+  const queueCard = (item,index,total) => '<div class="queued'+(isMine(item)?' mine':'')+'"><span class="position">'+(index+1)+'</span><button class="queue-main" type="button" data-item-id="'+esc(item.itemId)+'" aria-label="More actions for '+esc(item.title||item.videoId)+'"><span class="title">'+esc(item.title||item.videoId)+'</span><span class="sub queue-source">'+queueSource(item)+'</span><span class="sub queue-requester">'+esc(queueRequester(item))+'</span>'+(Number(item.pitchSemitones||0)===0?'':'<span class="queue-key">Key '+signedPitch(item.pitchSemitones)+'</span>')+'</button><button class="secondary queue-more" type="button" data-item-id="'+esc(item.itemId)+'" aria-label="More actions for '+esc(item.title||item.videoId)+'">⋯</button></div>';
   const historyCard = (item) => '<div class="history-item"><span class="meta"><span class="title">'+esc(item.title||item.videoId)+'</span><span class="sub">'+itemDetails(item)+'</span></span><span class="sub">'+(item.reason==='ended'?'finished':item.reason==='failed'?'couldn’t play':item.reason)+'</span></div>';
   let lastStatus='', lastQueue='', lastHistory='', pitchEpoch=0;const pendingPitchWrites=new Map();
   const renderPitch = (value,available) => {const n=Number(value)||0;const stepDown=$('pitch-down'),stepUp=$('pitch-up'),valueBtn=$('pitch-value');valueBtn.textContent=available?pitchLabel(n):'Key controls unavailable — no song';for(const node of [stepDown,stepUp,valueBtn])node.disabled=!available;stepDown.disabled=stepDown.disabled||n<=-6;stepUp.disabled=stepUp.disabled||n>=6;valueBtn.disabled=valueBtn.disabled||n===0;stepDown.setAttribute('aria-label',n<=-6?'Already at the lowest key (−6 semitones)':'Lower key one semitone');stepUp.setAttribute('aria-label',n>=6?'Already at the highest key (+6 semitones)':'Raise key one semitone');valueBtn.setAttribute('aria-label',!available?'Key controls unavailable — no song':n===0?'Key is at the original pitch — tap to reset':'Key: '+signedPitch(n)+' semitones — tap to reset to 0');};
@@ -275,7 +305,7 @@ export function guestPage(roomId: string): string {
 const displayed=itemPending!==undefined?itemPending.value:canonicalPitch;currentPitchValue=displayed;renderPitch(displayed,fresh)}else {currentPitchValue=0;renderPitch(0,false);}};
   const pitchWrite = async(itemId,value,myEpoch) => {pendingPitchWrites.set(itemId,{value,epoch:myEpoch});try{const response=await api('/control/pitch',{method:'POST',body:JSON.stringify({itemId,pitchSemitones:value})});if(response.status===401)return forgetToken('Your party token expired.');if(!response.ok){if(pitchEpoch===myEpoch)showToast('Could not change the key',true);return;}lastStatus='';await refresh().catch(()=>{});}catch{if(pitchEpoch===myEpoch)showToast('Could not change the key',true);}finally{const entry=pendingPitchWrites.get(itemId);if(entry&&entry.epoch===myEpoch){pendingPitchWrites.delete(itemId);lastStatus='';refresh().catch(()=>{});}}};
   async function refresh(){if(!token||refreshInFlight)return;refreshInFlight=true;try{const response=await api('/status');if(response.status===401)return forgetToken('Your party token expired.');if(!response.ok)throw new Error('Status unavailable');handleStatus(await response.json());}catch{showDisconnected();}finally{refreshInFlight=false;}}
-  const handleStatus=(status)=>{const next=JSON.stringify({c:status.current,q:status.queue,h:status.history,p:status.playback,k:status.autoKj&&status.autoKj.enabled});if(next===lastStatus)return;lastStatus=next;renderStatus(status);};
+  const handleStatus=(status)=>{const next=JSON.stringify({c:status.current,q:status.queue,u:status.upcoming,h:status.history,p:status.playback,k:status.autoKj&&status.autoKj.enabled});if(next===lastStatus)return;lastStatus=next;renderStatus(status);renderTurn(status);};
   let refreshInFlight=false;
   $('queue-list').addEventListener('click',(event)=>{const button=event.target.closest('button');if(!button||button.disabled)return;const itemId=button.dataset.itemId;if(!itemId)return;selectedQueueItem=queuedItems.find(item=>item.itemId===itemId)||null;if(!selectedQueueItem)return;openSongActions(selectedQueueItem);});
   const queueItemAction=(path,body,message,button)=>{$('song-actions').close();const item=selectedQueueItem;selectedQueueItem=null;if(item)return control(path,body,message,'queue-status',button);};

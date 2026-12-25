@@ -1043,3 +1043,52 @@ describe('guest worker script', () => {
         expect(polls).toBe(1);
     });
 });
+
+describe('telling guests when they are up', () => {
+    const item = (itemId: string, requestedBy: string) => ({ itemId, videoId: 'song', title: 'Song ' + itemId, requestedBy, pitchSemitones: 0 });
+    const statusOf = (current: any, queue: any[], waits: number[]) => ({
+        current, queue, upcoming: queue.map((entry, index) => ({ itemId: entry.itemId, startsInSeconds: waits[index] })), history: [],
+        playback: { state: 'playing', error: null, lastSeen: 1, connected: true, volume: .75 },
+    });
+    function bootTurns(initial: any) {
+        const state = { status: initial };
+        const page = boot({ stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada  Lovelace' }, fetch: async () => response(200, state.status) });
+        const show = async (status: any) => { state.status = status; page.timers[0]!(); await settle(); };
+        return { ...page, show };
+    }
+
+    it('counts down to the next own song, alerts once when next, then says it is their turn', async () => {
+        const [bob, cat, ada] = [item('b', 'Bob'), item('c', 'Cat'), item('a', 'ada lovelace')];
+        const page = bootTurns(statusOf(bob, [cat, ada], [100, 480]));
+        await settle();
+        const turn = page.nodes.get('turn')!;
+        expect(turn.textContent).toBe('You’re up in 2 songs, about 8 min');
+        expect(turn.classList.contains('soon')).toBe(false);
+        expect(page.nodes.get('toast-text')!.textContent).toBe('');
+
+        page.nodes.get('toast')!.hidden = true;
+        await page.show(statusOf(cat, [ada], [200]));
+        expect(turn.textContent).toBe('🎤 You’re next — about 3 min');
+        expect(turn.classList.contains('soon')).toBe(true);
+        expect(page.nodes.get('toast-text')!.textContent).toBe('You’re next! Get ready to sing.');
+
+        page.nodes.get('toast')!.hidden = true;
+        await page.show(statusOf(cat, [ada], [30]));
+        expect(turn.textContent).toBe('🎤 You’re next — less than a minute');
+        expect(page.nodes.get('toast')!.hidden).toBe(true);
+
+        await page.show(statusOf(ada, [], []));
+        expect(turn.textContent).toBe('🎤 You’re up — sing!');
+        await page.show(statusOf(bob, [], []));
+        expect(turn.hidden).toBe(true);
+    });
+
+    it('marks own songs in the queue', async () => {
+        const page = bootTurns(statusOf(item('b', 'Bob'), [item('c', 'Cat'), item('a', 'Ada Lovelace')], [1, 2]));
+        await settle();
+        const html = page.nodes.get('queue-list')!.innerHTML;
+        expect(html.match(/class="queued mine"/g)).toHaveLength(1);
+        expect(html).toContain('Your song');
+        expect(html).toContain('Requested by Cat');
+    });
+});
