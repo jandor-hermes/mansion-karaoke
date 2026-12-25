@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { randomUUID } from 'node:crypto';
 import { itemIdSchema, pitchSemitonesValueSchema, videoIdSchema, playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src/index.js';
 import { createUnavailableSearchAdapter, type SearchAdapter } from './search.js';
+import type { SuggestionAdapter } from './suggest.js';
 import { guestPage, guestWorker } from './guest-ui.js';
 import { chooseInsertionIndex, chooseNextIndex, normalizeSinger, playOrder, type Placement, type SchedulerState, type SchedulingItem } from './auto-kj.js';
 import { songSeconds } from './song-duration.js';
@@ -10,6 +11,7 @@ import { isAllowedOrigin, lanIPv4Addresses, resolveBindAddress } from './network
 
 export { autoKjStartupDefault, defaultAutoKjStateFile } from './auto-kj-setting.js';
 export { isAllowedOrigin, lanIPv4Addresses, resolveBindAddress } from './network.js';
+export type { SuggestionAdapter } from './suggest.js';
 
 /** The player polls about every second; silence this long means it is gone. */
 const PLAYER_SILENCE_MS = 10_000;
@@ -36,7 +38,6 @@ export type QueueItem = {
     requestedBy?: string;
     pitchSemitones: number;
 };
-export type SuggestionAdapter = { suggest(query: string): Promise<string[]> };
 type Options = {
     token: string; roomId: string; search?: SearchAdapter; suggest?: SuggestionAdapter; bind?: string; now?: () => number;
     /** Startup default for Auto-KJ (KARAOKE_AUTO_KJ=off passes false). */
@@ -265,14 +266,7 @@ export function createControlPlane(options: Options): ControlPlane {
                 if (!query) return send(response, 200, { suggestions: [] });
                 if (!suggest) return send(response, 503, { error: 'suggest_not_configured' });
                 try {
-                    const seen = new Set<string>();
-                    const suggestions = (await suggest.suggest(query)).filter((value) => {
-                        if (typeof value !== 'string' || !value.trim()) return false;
-                        const normalized = value.trim().toLowerCase();
-                        if (seen.has(normalized)) return false;
-                        seen.add(normalized);
-                        return true;
-                    }).slice(0, 8);
+                    const suggestions = (await suggest.suggest(query)).slice(0, 8);
                     return send(response, 200, { suggestions });
                 } catch {
                     return send(response, 502, { error: 'suggest_upstream_failed' });
