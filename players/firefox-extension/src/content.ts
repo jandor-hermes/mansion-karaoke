@@ -3,6 +3,7 @@ import { applyPresentation, clickYouTubeFullscreenButton, logPresentationDiagnos
 import { bridgeRequest } from './bridge';
 import { parseLoadVideoCommand, requestPageLoad } from './load-video';
 import { installJoinQr } from './join-qr';
+import { keepAwake } from './keep-awake';
 import { hideSingerOverlay, installSingerOverlay, showSingerOverlay, updateSingerOverlay, type OverlayInfo } from './singer-overlay';
 import type { OverlaySettings } from './config';
 import { playSchema } from '../../../packages/playback-protocol/src';
@@ -250,7 +251,8 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     attach();
-    if (session) watchPlayability(session);
+    // Only the player tab has a session; ordinary YouTube tabs may let the computer sleep.
+    if (session) { keepAwake(); watchPlayability(session); }
     void browser.runtime.sendMessage({ type: 'getJoinInfo' }).then((value: unknown) => {
         if (value && typeof value === 'object' && typeof (value as { joinUrl?: unknown }).joinUrl === 'string') {
             joinUrl = (value as { joinUrl: string }).joinUrl; installTvJoinQr();
@@ -332,6 +334,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                     session = next; loading = false;
                     // Preserve a document bootstrap for extension reload, without any bearer token.
                     persistSession();
+                    keepAwake();
                     if (next.presentation) present();
                     watchPlayability(next);
                     const current = video();

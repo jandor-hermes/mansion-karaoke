@@ -229,3 +229,15 @@ it('starts by itself when Firefox loads it into a page', async () => {
  await import('../src/content');
  expect(addListener).toHaveBeenCalledOnce();
 });
+
+it('keeps the computer awake for the player tab but not for an ordinary YouTube tab',async()=>{
+ const request=vi.fn(async()=>({released:false}));
+ const page=(hash:string)=>{
+  vi.stubGlobal('navigator',{wakeLock:{request}});
+  Object.assign(document,{visibilityState:'visible',addEventListener:vi.fn()});
+  Object.assign(location,{hash}); installYouTubeContentScript(vi.fn());
+ };
+ setup(); const {hash}=location;
+ page(''); expect(request).not.toHaveBeenCalled();
+ page(hash); expect(request).toHaveBeenCalledWith('screen');
+});

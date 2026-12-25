@@ -16,7 +16,7 @@ The first launch downloads a private copy of Firefox (about 95 MB); your own bro
 
 - Put the karaoke window on the TV and press **F11** for fullscreen.
 - Guests scan the QR code to add songs. Press **Skip** if a video will not play.
-- Keep the computer plugged in, with its lid open and automatic suspend turned off.
+- Keep the computer plugged in, with its lid open. The app stops it sleeping while the karaoke window is showing, so do not minimize or cover it.
 - **Closing the karaoke window ends the party and clears the queue.**
 
 Use only Wi-Fi you trust: anyone with the QR code can control the party.

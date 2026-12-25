@@ -17,7 +17,7 @@ Mansion Karaoke has no Dock icon of its own. If you lose the karaoke window, cli
 
 - Put the karaoke window on the TV and make it fullscreen.
 - Guests scan the QR code to add songs. Press **Skip** if a video will not play.
-- Keep the Mac plugged in with its lid open. To stop it sleeping, run `caffeinate -di` in **Terminal** and leave that window open.
+- Keep the Mac plugged in, with its lid open. The app stops it sleeping while the karaoke window is showing, so do not minimize or cover it.
 - **Closing the karaoke window ends the party and clears the queue.**
 
 Use only Wi-Fi you trust: anyone with the QR code can control the party.
