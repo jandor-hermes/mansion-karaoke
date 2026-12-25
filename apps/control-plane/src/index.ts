@@ -99,7 +99,9 @@ export function createControlPlane(options: Options): ControlPlane {
             response.setHeader('Content-Type', 'text/html; charset=utf-8');
             return response.end(guestPage(roomId));
         }
-        const { pathname, searchParams } = new URL(target, url);
+        const address = URL.parse(target, url);
+        if (!address) return send(response, 400, { error: 'bad request' });
+        const { pathname, searchParams } = address;
         if (method === 'GET' && pathname === '/guest-worker.js') {
             response.setHeader('Content-Type', 'application/javascript; charset=utf-8');
             response.setHeader('Cache-Control', 'no-cache');

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { connect } from 'node:net';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
 
 const videoIds: Record<string, string> = {
@@ -383,4 +384,16 @@ describe('queue removal and reordering', () => {
         expect((await request(plane, '/queue/move', { method: 'POST', body: JSON.stringify({ position: 0 }) })).status).toBe(400);
         expect((await request(plane, '/queue/move', { method: 'POST', body: JSON.stringify({ itemId: 'x', position: 'zero' }) })).status).toBe(400);
     });
+});
+
+it('survives an unauthenticated request with a malformed URL', async () => {
+    const plane = await start();
+    const answer = await new Promise<string>((resolve, reject) => {
+        const socket = connect(Number(new URL(plane.url).port), '127.0.0.1', () => socket.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+        let data = '';
+        socket.setTimeout(1000, () => socket.destroy(new Error('no answer')));
+        socket.on('data', (chunk) => { data += chunk; }).on('end', () => resolve(data)).on('error', reject);
+    });
+    expect(answer).toMatch(/^HTTP\/1\.1 400 /);
+    expect((await request(plane, '/status')).status).toBe(200);
 });
