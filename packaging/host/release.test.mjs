@@ -11,10 +11,18 @@ const read = (file) => readFileSync(join(root, file), 'utf8').replaceAll('\r\n',
 const workflow = read('.github/workflows/host-app.yml');
 const [build, release] = workflow.split('\n  release:\n');
 
-test('the build installs both dependency graphs with the pinned Bun', () => {
-  assert.match(build, /run: \|\n\s+bun install --no-save\n\s+bun install --cwd players\/firefox-extension --no-save/);
-  assert.doesNotMatch(build, /--frozen-lockfile/);
+test('the build installs exactly the locked dependencies with the pinned Bun', () => {
+  assert.match(build, /run: \|\n\s+bun install --frozen-lockfile\n\s+bun install --cwd players\/firefox-extension --frozen-lockfile/);
+  assert.doesNotMatch(build, /--no-save/);
   assert.equal(`bun@${/bun-version: (\S+)/.exec(build)[1]}`, JSON.parse(read('package.json')).packageManager);
+});
+
+test('workflows run only actions pinned to a commit', () => {
+  for (const file of ['ci', 'host-app', 'release']) {
+    const actions = [...read(`.github/workflows/${file}.yml`).matchAll(/uses: (.+)/g)];
+    assert.notEqual(actions.length, 0);
+    for (const [, action] of actions) assert.match(action, /^[\w-]+\/[\w-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+$/);
+  }
 });
 
 test('each Mac build must have the exact architecture', () => {
