@@ -63,7 +63,11 @@ jobs:
           bun run firefox:test
           bun run host:test
 
+      # On Windows, Bun before 1.4.2 cannot move the runtime it downloads to a cache on another
+      # drive (oven-sh/bun#43446), so keep the cache on the same drive as the checkout.
       - name: Build
+        env:
+          BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-cache
         run: bun run host:build --target ${{ matrix.target }}
 
       # Starting the app is not enough: Rosetta runs an Intel program on Apple Silicon.
