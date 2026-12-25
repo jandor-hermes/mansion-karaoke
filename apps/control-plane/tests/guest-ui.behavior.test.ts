@@ -1092,3 +1092,21 @@ describe('telling guests when they are up', () => {
         expect(html).toContain('Requested by Cat');
     });
 });
+
+describe('adding songs from the action sheet', () => {
+    it.each(['action-add', 'action-next'])('leaves %s usable for the next song', async (button) => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path) => response(200, path === '/search' ? { items: [{ id: 'song', title: 'Song' }] } : { current: null, queue: [], history: [], playback: {} }),
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+        page.nodes.get('results')!.children[0]!.querySelector('.result-main')!.dispatch('click');
+        page.nodes.get(button)!.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.nodes.get(button)!.disabled).toBe(false);
+    });
+});
