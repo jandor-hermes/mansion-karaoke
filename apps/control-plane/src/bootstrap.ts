@@ -14,6 +14,10 @@ export type BootstrapOptions = {
   autoKjEnabled?: boolean;
   /** Persisted-state file for the Auto-KJ host toggle. */
   autoKjStateFile?: string;
+  /** LAN address for the join QR; defaults to the first private one found. */
+  lanAddress?: string;
+  /** Called whenever the player polls for commands. */
+  onProviderPoll?: () => void;
 };
 
 export const YOUTUBEI_CONFIGURATION_ERROR =

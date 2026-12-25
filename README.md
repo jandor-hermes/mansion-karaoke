@@ -4,9 +4,10 @@ A local-network karaoke host for house parties. A controller runs on one compute
 
 ## Current status
 
-There are two ways to run Mansion Karaoke:
+There are three ways to run Mansion Karaoke:
 
-- **Mac app (private beta)** — a self-contained macOS app that hosts a party without a developer checkout. It requires macOS 13.0 or newer (the app build target). A trusted-friend Windows x64 package and other host apps are planned but not yet published.
+- **Mac app (private beta)** — a self-contained macOS app that hosts a party without a developer checkout. It requires macOS 13.0 or newer (the app build target).
+- **All-in-one app for Linux, Windows and macOS (in testing, not yet published)** — one download with nothing to set up. On first launch it fetches its own copy of Firefox from Mozilla, loads the player and connects it. Your normal Firefox is never touched. See the [Linux](FRIEND_SETUP_LINUX.md), [Windows](FRIEND_SETUP_WINDOWS.md) and [Mac](FRIEND_SETUP_MACOS.md) guides.
 - **Run from source (macOS or Linux)** — the developer workflow below builds and runs the controller and Firefox player from a clone. This is the path for contributors and for those running on Linux today.
 
 ## Quick start (Mac app)
@@ -22,6 +23,15 @@ Host requirements:
 3. Follow [Friend Setup](FRIEND_SETUP.md) for the one-time Gatekeeper override and Firefox steps. The app exposes the temporary extension manifest at `Desktop/Mansion Karaoke Extension/manifest.json` when possible, with a Copy Manifest Path fallback.
 
 The TV/player page displays a QR code. Guest phones on the same Wi-Fi scan it to join.
+
+## Build the all-in-one app
+
+```sh
+bun run host:build --target linux-x64   # or linux-arm64, windows-x64, macos-arm64, macos-x64
+bun run host:smoke --target linux-x64   # starts the packaged app hidden and waits for the player to connect
+```
+
+Archives land in `dist/host/<target>/`. Mac builds need a Mac. Windows builds made elsewhere work without an icon or version details. The **Host app** GitHub Actions workflow builds and starts every target on its own system.
 
 ## Develop from source (macOS or Linux)
 
@@ -111,6 +121,8 @@ players/firefox-extension/          Firefox playback provider
 packages/playback-protocol/         shared command and event schemas
 scripts/karaoke-dev.sh              developer setup and launcher (macOS + Linux)
 packaging/macos/                    native launcher and app bundle builder
+apps/control-plane/src/host/        all-in-one app: private Firefox, setup and shutdown
+packaging/host/                     all-in-one app packages for each system
 FRIEND_SETUP.md                     shareable Mac host walkthrough
 NOTICE.md                           upstream attribution and license notice
 ```

@@ -207,4 +207,29 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
     if (client) { surfaceReady = ensurePlayerSurface(); timer = setInterval(() => void poll(), 750); void poll(); }
     return { state, poll, stop, configure };
 }
-if (typeof browser !== 'undefined') void startBackground(browser);
+
+/** Bring the player tab to the front once. Firefox's first-launch terms screen
+ * blocks tab switching, and media in a never-shown tab does not play. */
+export async function showPlayerTab(browserApi: typeof browser, tabId: () => number | null, retryMs = 1000): Promise<void> {
+    for (;;) {
+        const id = tabId();
+        if (id !== null) {
+            try {
+                if ((await browserApi.tabs.get(id)).active) break;
+                await browserApi.tabs.update(id, { active: true });
+            } catch { /* the background replaces a closed player tab */ }
+        }
+        await new Promise(resolve => setTimeout(resolve, retryMs));
+    }
+    const blank = (await browserApi.tabs.query({})).filter(tab => tab.url === 'about:blank' && tab.id !== tabId());
+    for (const tab of blank) if (tab.id !== undefined) await browserApi.tabs.remove(tab.id);
+}
+
+/** The host app writes this into its copy of the extension (host-config.js), so nobody types it. */
+export async function startFromHost(browserApi: typeof browser, hostConfig: { baseUrl: string; token: string } | undefined) {
+    if (hostConfig) await browserApi.storage.local.set(hostConfig);
+    const background = await startBackground(browserApi);
+    if (hostConfig) void showPlayerTab(browserApi, () => background.state.tabId);
+    return background;
+}
+if (typeof browser !== 'undefined') void startFromHost(browser, (globalThis as { mansionHostConfig?: { baseUrl: string; token: string } }).mansionHostConfig);

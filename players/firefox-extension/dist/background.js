@@ -4650,5 +4650,26 @@
     }
     return { state, poll, stop, configure };
   }
-  if (typeof browser !== "undefined") void startBackground(browser);
+  async function showPlayerTab(browserApi, tabId, retryMs = 1e3) {
+    for (; ; ) {
+      const id = tabId();
+      if (id !== null) {
+        try {
+          if ((await browserApi.tabs.get(id)).active) break;
+          await browserApi.tabs.update(id, { active: true });
+        } catch {
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, retryMs));
+    }
+    const blank = (await browserApi.tabs.query({})).filter((tab) => tab.url === "about:blank" && tab.id !== tabId());
+    for (const tab of blank) if (tab.id !== void 0) await browserApi.tabs.remove(tab.id);
+  }
+  async function startFromHost(browserApi, hostConfig) {
+    if (hostConfig) await browserApi.storage.local.set(hostConfig);
+    const background = await startBackground(browserApi);
+    if (hostConfig) void showPlayerTab(browserApi, () => background.state.tabId);
+    return background;
+  }
+  if (typeof browser !== "undefined") void startFromHost(browser, globalThis.mansionHostConfig);
 })();

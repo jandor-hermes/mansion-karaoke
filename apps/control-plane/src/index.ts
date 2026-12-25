@@ -27,6 +27,10 @@ type Options = {
     autoKjEnabled?: boolean;
     /** Persisted host-setting file for the Auto-KJ runtime toggle; omit to disable persistence. */
     autoKjStateFile?: string;
+    /** LAN address for the join QR; defaults to the first private one found. */
+    lanAddress?: string;
+    /** Called whenever the player polls for commands. */
+    onProviderPoll?: () => void;
 };
 
 /** Default persisted-state path for the Auto-KJ host toggle (owner-owned home directory). */
@@ -163,7 +167,7 @@ export function createControlPlane(options: Options): ControlPlane {
     };
     const joinUrl = () => {
         const value = new URL(url);
-        value.hostname = lanIPv4Addresses()[0] ?? '127.0.0.1';
+        value.hostname = options.lanAddress ?? lanIPv4Addresses()[0] ?? '127.0.0.1';
         value.pathname = '/';
         value.search = '';
         value.hash = new URLSearchParams({ token: options.token }).toString();
@@ -277,6 +281,7 @@ export function createControlPlane(options: Options): ControlPlane {
             }
             if (request.method === 'GET' && urlObject.pathname === '/command') {
                 playback.lastSeen = now();
+                options.onProviderPoll?.();
                 const after = Number(urlObject.searchParams.get('after') ?? 0);
                 const next = commands.find((entry) => entry.sequence > after);
                 return send(response, 200, { ...(next ?? { command: null, sequence }), instanceId });
