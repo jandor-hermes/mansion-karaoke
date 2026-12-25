@@ -3,7 +3,7 @@ import { applyPresentation, clickYouTubeFullscreenButton, logPresentationDiagnos
 import { bridgeRequest } from './bridge';
 import { parseLoadVideoCommand, requestPageLoad } from './load-video';
 import { installJoinQr } from './join-qr';
-import { hideSingerOverlay, installSingerOverlay, showSingerOverlay, singerLabel, updateSingerOverlay, type OverlayInfo } from './singer-overlay';
+import { hideSingerOverlay, installSingerOverlay, showSingerOverlay, updateSingerOverlay, type OverlayInfo } from './singer-overlay';
 import type { OverlaySettings } from './config';
 import { playSchema } from '../../../packages/playback-protocol/src';
 import type { PlaybackIdentity } from './index';

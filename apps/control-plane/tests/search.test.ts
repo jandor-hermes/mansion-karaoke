@@ -7,7 +7,7 @@ const fixture: SearchVideo[] = [{
     duration: '4:00', thumbnail: 'https://i.ytimg.com/vi/abc123/hqdefault.jpg',
 }];
 
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start(search?: SearchAdapter) {

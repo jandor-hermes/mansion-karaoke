@@ -34,6 +34,7 @@ const CONTEXT_RESUME_TIMEOUT_MS = 5000;
 const ADD_MODULE_TIMEOUT_MS = 12000;
 
 const ENGINE_KEY = Symbol.for('@vkara/pitch-engine');
+const engineGlobal = globalThis as { [ENGINE_KEY]?: PitchEngine };
 
 export type PitchEngineOptions = {
   processorUrl: string;
@@ -90,16 +91,16 @@ export class PitchEngine {
   }
 
   static getOrCreate(options: PitchEngineOptions): PitchEngine {
-    let inst = (globalThis as any)[ENGINE_KEY] as PitchEngine | undefined;
+    let inst = engineGlobal[ENGINE_KEY];
     if (!inst) {
       inst = new PitchEngine(options);
-      (globalThis as any)[ENGINE_KEY] = inst;
+      engineGlobal[ENGINE_KEY] = inst;
     }
     return inst;
   }
 
   static get instance(): PitchEngine | null {
-    return ((globalThis as any)[ENGINE_KEY] as PitchEngine) ?? null;
+    return engineGlobal[ENGINE_KEY] ?? null;
   }
 
   getStatus(): PitchEngineStatus {
@@ -231,8 +232,8 @@ export class PitchEngine {
     this._capturedElement = null;
     this._appliedSemitones = 0;
     this._status = 'bypassed';
-    if ((globalThis as any)[ENGINE_KEY] === this) {
-      (globalThis as any)[ENGINE_KEY] = undefined;
+    if (engineGlobal[ENGINE_KEY] === this) {
+      engineGlobal[ENGINE_KEY] = undefined;
     }
   }
 

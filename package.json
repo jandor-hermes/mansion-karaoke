@@ -15,8 +15,8 @@
         "packages/*"
     ],
     "scripts": {
-        "lint": "eslint packages apps/control-plane/src/guest",
-        "lint:fix": "eslint packages apps/control-plane/src/guest --fix",
+        "lint": "eslint packages apps players",
+        "lint:fix": "eslint packages apps players --fix",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "test": "vitest run --config vitest.config.mts",

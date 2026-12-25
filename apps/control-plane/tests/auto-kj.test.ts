@@ -16,7 +16,7 @@ function playSequence(queue: SchedulingItem[], state: SchedulerState): string[] 
     const played: string[] = [];
     let previous: string | null = null;
     while (queue.length) {
-        const index = chooseNextIndex(queue, previous, state);
+        const index = chooseNextIndex(queue, previous);
         if (index > 0) queue.unshift(queue.splice(index, 1)[0]);
         const next = queue.shift()!;
         state.lastTurnBySinger.set(next.singerKey, played.length + 1);
@@ -95,7 +95,7 @@ describe('insertion', () => {
         const queue = [item('a'), item('b')];
         const c = item('c');
         queue.splice(chooseInsertionIndex(c, queue, state, 'a'), 0, c);
-        expect(queue[chooseNextIndex(queue, 'a', state)].singerKey).toBe('b');
+        expect(queue[chooseNextIndex(queue, 'a')].singerKey).toBe('b');
     });
 
     it('keeps a single-singer queue consecutive and enqueue succeeds', () => {
@@ -117,32 +117,32 @@ describe('insertion', () => {
 describe('playback guard (chooseNextIndex)', () => {
     it('promotes the earliest different-singer item past an automatic same-singer repeat', () => {
         const queue = [item('a'), item('a'), item('b'), item('c')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(2);
+        expect(chooseNextIndex(queue, 'a')).toBe(2);
     });
 
     it('never jumps a manually placed front item', () => {
         const queue = [item('a', 'manual'), item('b')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 
     it('never jumps over a manual item between the front and the candidate', () => {
         const queue = [item('a'), item('b', 'manual'), item('c')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 
     it('does not promote a manual candidate', () => {
         const queue = [item('a'), item('a'), item('b', 'manual')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 
     it('allows same-singer playback when no other singer waits', () => {
         const queue = [item('a'), item('a')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 
     it('returns 0 when the front singer differs from the previous singer', () => {
         const queue = [item('b'), item('a')];
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 });
 
@@ -186,12 +186,12 @@ describe('plan unit cases as full sequences', () => {
         movedA.placement = 'manual';
         queue.unshift(movedA);
         expect(singers(queue)).toEqual(['a', 'b']);
-        expect(chooseNextIndex(queue, 'a', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'a')).toBe(0);
     });
 
     it('Play next and Play now remain exact overrides', () => {
         const queue = [item('a', 'manual'), item('a'), item('b')];
-        expect(chooseNextIndex(queue, 'b', freshState())).toBe(0);
+        expect(chooseNextIndex(queue, 'b')).toBe(0);
     });
 });
 
@@ -206,17 +206,17 @@ describe('sequence simulations', () => {
             const insert = (singer: string) => {
                 const newItem: SchedulingItem = { itemId: `t${trial}-${singer}-${arrivalCounter}`, singerKey: singer, arrivalSequence: ++arrivalCounter, placement: 'auto' };
                 const before = singers(queue);
-                const onDeck = queue[chooseNextIndex(queue, previous, state)];
+                const onDeck = queue[chooseNextIndex(queue, previous)];
                 const index = chooseInsertionIndex(newItem, queue, state, previous);
                 queue.splice(index, 0, newItem);
                 expect(singers(queue).filter((_, i) => i !== index), `trial ${trial} re-sort`).toEqual(before);
                 // Whoever is up next stays up next, unless that is a repeat by the current singer.
-                if (onDeck && onDeck.singerKey !== previous) expect(queue[chooseNextIndex(queue, previous, state)], `trial ${trial} on-deck displaced`).toBe(onDeck);
+                if (onDeck && onDeck.singerKey !== previous) expect(queue[chooseNextIndex(queue, previous)], `trial ${trial} on-deck displaced`).toBe(onDeck);
             };
             const played: string[] = [];
             const playedDepths: Array<{ singerKey: string; depth: number }> = [];
             const advance = () => {
-                const index = chooseNextIndex(queue, previous, state);
+                const index = chooseNextIndex(queue, previous);
                 if (index > 0) queue.unshift(queue.splice(index, 1)[0]);
                 const item = queue[0];
                 // No automatic back-to-back while another singer waits.

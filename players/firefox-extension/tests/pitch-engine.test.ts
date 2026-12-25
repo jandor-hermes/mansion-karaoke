@@ -1,6 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { PitchEngine } from '../src/pitch/pitch-engine';
-import { type PitchEngineStatus } from '../src/pitch/pitch-messages';
 
 // ---------------------------------------------------------------------------
 // Fake Web Audio graph — unavoidable for unit testing in Node.

@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { createBootstrappedControlPlane, type BootstrapOptions } from '../bootstrap.js';
+import { createBootstrappedControlPlane } from '../bootstrap.js';
 import { autoKjStartupDefault, lanIPv4Addresses } from '../index.js';
 import { installAdBlocker } from './ad-blocker.js';
 import { prepareExtension } from './extension-bundle.js';

@@ -10,7 +10,7 @@ const canonicalVideoId = (value: string) => videoIds[value] ?? value;
 const item = (videoId: string, itemId = `item-${videoId}`) => ({ videoId: canonicalVideoId(videoId), itemId, pitchSemitones: 0 });
 // /status and queue-mutation responses now carry the Auto-KJ placement field.
 const queued = (name: string, placement: 'auto' | 'manual' = 'auto') => ({ ...item(name), placement });
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start() {

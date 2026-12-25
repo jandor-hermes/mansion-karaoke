@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
 
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start(options: Partial<Parameters<typeof createControlPlane>[0]> = {}) {

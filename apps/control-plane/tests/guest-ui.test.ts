@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createControlPlane, type ControlPlane, isAllowedOrigin, resolveBindAddress } from '../src/index.js';
 
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start(bind?: string) {

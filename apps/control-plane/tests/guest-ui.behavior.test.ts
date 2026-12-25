@@ -97,7 +97,7 @@ function boot(options: { stored?: Record<string, string>, fetch: (path: string, 
     const documentListeners = new Map<string, Listener[]>();
     const document = {
         getElementById: (id: string) => nodes.get(id) || null,
-        querySelectorAll: (_selector: string) => [],
+        querySelectorAll: () => [],
         visibilityState: 'visible',
         addEventListener: (type: string, listener: Listener) => {
             const listeners = documentListeners.get(type) || [];
@@ -264,7 +264,7 @@ describe('guest UI resilience', () => {
     it('escapes the video id in the action-sheet preview link', async () => {
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
-            fetch: async (path, init) => {
+            fetch: async (path) => {
                 if (path === '/status') return response(200, { current: null, queue: [], history: [], playback: {} });
                 if (path === '/search') return response(200, { items: [{ id: 'abc"<script>', title: 'Evil' }] });
                 throw new Error(`unexpected ${path}`);

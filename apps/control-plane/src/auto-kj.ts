@@ -68,9 +68,9 @@ function fairIndex(newSingerKey: string, newDepth: number, newArrival: number, n
  * already up next. The exception is an automatic repeat by the current singer
  * with nobody else to promote: a different singer should break up that run.
  */
-function firstOpenGap(queue: readonly SchedulingItem[], currentSingerKey: string | null, state: SchedulerState): number {
+function firstOpenGap(queue: readonly SchedulingItem[], currentSingerKey: string | null): number {
     if (queue.length === 0) return 0;
-    const onDeckIndex = chooseNextIndex(queue, currentSingerKey, state);
+    const onDeckIndex = chooseNextIndex(queue, currentSingerKey);
     const onDeck = queue[onDeckIndex];
     if (onDeck.singerKey === currentSingerKey && onDeck.placement !== 'manual') return 0;
     return onDeckIndex + 1;
@@ -101,7 +101,7 @@ export function chooseInsertionIndex(
     const newKey: [number, number, number] = [pendingSameSinger + 1, newLastTurn, newItem.arrivalSequence];
     const ideal = fairIndex(newItem.singerKey, pendingSameSinger + 1, newItem.arrivalSequence, newLastTurn, queue, state);
     const keys = queue.map((item, index) => orderKey(item, queue, index, state));
-    const firstGap = firstOpenGap(queue, currentSingerKey, state);
+    const firstGap = firstOpenGap(queue, currentSingerKey);
     let best = firstGap;
     let bestScore: [number, number, number, number] | null = null;
     const scoreLess = (a: [number, number, number, number], b: [number, number, number, number]) => {
@@ -132,7 +132,6 @@ export function chooseInsertionIndex(
 export function chooseNextIndex(
     queue: readonly SchedulingItem[],
     previousSingerKey: string | null,
-    _state: SchedulerState,
 ): number {
     if (!previousSingerKey || queue.length === 0) return 0;
     if (queue[0].singerKey !== previousSingerKey) return 0;
@@ -149,12 +148,12 @@ export function chooseNextIndex(
 }
 
 /** The order `queue` will really play in, applying the playback guard at every step. */
-export function playOrder<Item extends SchedulingItem>(queue: readonly Item[], currentSingerKey: string | null, state: SchedulerState): Item[] {
+export function playOrder<Item extends SchedulingItem>(queue: readonly Item[], currentSingerKey: string | null): Item[] {
     const waiting = [...queue];
     const order: Item[] = [];
     let previous = currentSingerKey;
     while (waiting.length > 0) {
-        const [next] = waiting.splice(chooseNextIndex(waiting, previous, state), 1);
+        const [next] = waiting.splice(chooseNextIndex(waiting, previous), 1);
         order.push(next);
         previous = next.singerKey;
     }

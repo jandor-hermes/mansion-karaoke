@@ -2,7 +2,7 @@
 import { PlayerTab, createControllerClient, createInitialPlayerState, type BrowserWindows, type PlayerState } from './index';
 import { enrichContentEvent, type ContentEvent } from './events';
 import { CONFIG_KEYS, parseStoredConfig, type ExtensionConfig, type OverlaySettings } from './config';
-import { singerLabel, type OverlayInfo } from './singer-overlay';
+import type { OverlayInfo } from './singer-overlay';
 import type { DesiredPlayerState, Play, PlaybackEvent } from '../../../packages/playback-protocol/src';
 
 export async function startBackground(browserApi: typeof browser, options?: ExtensionConfig) {

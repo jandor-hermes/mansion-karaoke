@@ -28,6 +28,19 @@ export default tseslint.config(
         },
     },
     {
+        files: ['apps/**/*.ts', 'players/**/*.ts'],
+        extends: [js.configs.recommended, ...tseslint.configs.recommended],
+        rules: {
+            // Parsing something that is not there yet often fails, and that is fine.
+            'no-empty': ['error', { allowEmptyCatch: true }],
+        },
+    },
+    {
+        // Tests read untyped JSON responses all the time.
+        files: ['**/tests/**/*.ts'],
+        rules: { '@typescript-eslint/no-explicit-any': 'off' },
+    },
+    {
         // The phone page: classic browser scripts, inlined into the served HTML.
         files: ['apps/control-plane/src/guest/*.js'],
         extends: [js.configs.recommended],

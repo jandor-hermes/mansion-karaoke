@@ -410,9 +410,7 @@ export class Party {
     }
 
     private startNext(): void {
-        const index = this.autoKjEnabled
-            ? chooseNextIndex(this.queue, this.currentSinger(), this.singers)
-            : 0;
+        const index = this.autoKjEnabled ? chooseNextIndex(this.queue, this.currentSinger()) : 0;
         const [next] = this.queue.splice(index, 1);
         if (next) {
             this.start(next);
@@ -480,7 +478,7 @@ export class Party {
     /** Waiting songs in the order they will play, with the estimated wait for each. */
     private upcoming() {
         const order = this.autoKjEnabled
-            ? playOrder(this.queue, this.currentSinger(), this.singers)
+            ? playOrder(this.queue, this.currentSinger())
             : this.queue;
         const { seconds, at } = this.progress;
         const elapsed = seconds + (at === null ? 0 : (this.now() - at) / 1000);

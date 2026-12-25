@@ -3,7 +3,6 @@ import {
   clampSemitones,
   isActiveRequest,
   PitchEngineStatus,
-  PitchRequest,
   PitchStatus,
   SEMITONE_MIN,
   SEMITONE_MAX,

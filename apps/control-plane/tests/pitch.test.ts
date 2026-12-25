@@ -6,7 +6,7 @@ const videoIds: Record<string, string> = {
 };
 const canonicalVideoId = (value: string) => videoIds[value] ?? value;
 const item = (videoId: string, itemId = `item-${videoId}`) => ({ videoId: canonicalVideoId(videoId), itemId });
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start() {

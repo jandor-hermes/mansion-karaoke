@@ -135,7 +135,7 @@ describe('player tab', () => {
 
 describe('loopback controller client', () => {
     const client = (body: unknown, status = 200) => {
-        const fetcher = vi.fn(async (_url: string, _init: { headers: Record<string, string> }) => new Response(status === 204 ? null : JSON.stringify(body), { status }));
+        const fetcher = vi.fn<(url: string, init: { headers: Record<string, string> }) => Promise<Response>>(async () => new Response(status === 204 ? null : JSON.stringify(body), { status }));
         return { fetcher, ...createControllerClient({ baseUrl: 'http://127.0.0.1:3010/', token: 'session-token', fetcher: fetcher as never }) };
     };
 

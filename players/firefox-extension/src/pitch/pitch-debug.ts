@@ -9,7 +9,7 @@
  *   #refresh-btn, #semitones, #pitch-status, #pitch-state, #debug-status
  */
 
-import { clampSemitones, SEMITONE_MIN, SEMITONE_MAX } from './pitch-messages';
+import { clampSemitones } from './pitch-messages';
 
 declare const browser: {
   tabs: {
@@ -64,7 +64,7 @@ async function enableOnTab(tabId: number): Promise<void> {
       await browser.tabs.sendMessage(enabledTabId, { type: 'pitchDisable' }).catch(() => {});
     }
     const result = await browser.tabs.sendMessage(tabId, { type: 'pitchEnable', tabId });
-    if (result && (result as any).ok) {
+    if (result && (result as { ok?: unknown }).ok) {
       enabledTabId = tabId;
       document.getElementById('pitch-state')!.textContent = 'enabled';
       document.getElementById('pitch-state')!.className = 'pitch-enabled';
