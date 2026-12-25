@@ -1,5 +1,5 @@
-/** Search boundary for the local control plane. The vkara adapter can be
- * supplied without importing the API runtime (Redis, BullMQ, or Elysia). */
+/** Search boundary for the local control plane. The adapter is
+ * supplied by the caller. */
 export type SearchVideo = {
     id: string;
     title: string;
@@ -9,12 +9,7 @@ export type SearchVideo = {
 };
 
 export type SearchPage = { items: SearchVideo[]; continuation: string | null };
-export type SearchPageFetcher = (query: string, continuation?: string) => Promise<SearchPage>;
 export type SearchAdapter = { search(query: string, continuation?: string): Promise<SearchPage> };
-
-export function createSearchAdapter(fetchPage: SearchPageFetcher): SearchAdapter {
-    return { search: fetchPage };
-}
 
 export function createUnavailableSearchAdapter(): SearchAdapter {
     return {

@@ -59,11 +59,9 @@ CORS: the control plane allows the Firefox extension origin plus same-LAN `http:
 - `POST /search` — JSON `{ "query": "karaoke", "continuation": "optional-token" }`; delegates to an injected search adapter. Without one, returns `503 { "error": "search_not_configured" }`.
 - `GET /suggest?q=...` — no-key YouTube autocomplete suggestions; authenticated like the other API routes.
 
-### Search integration seam
+### Search
 
-The control plane intentionally does not import the vkara API runtime (Redis, BullMQ, or Elysia). Local source confirms that vkara creates `youtubei`'s `Client({ oauth: { enabled: false } })` and posts `/youtubei/v1/search` through `client.http.post`; the package supplies its Innertube client context and embedded client key. `src/youtube-search.ts` now exposes `createVkaraInnertubeSearchAdapter(client)`, a separate seam accepting that small client interface. It posts the vkara request shape without an official Data API key, parses raw `videoRenderer`/continuation nodes, and returns normalized `{ items, continuation }`. The adapter does not construct the `youtubei` client itself, so vkara's client/library extraction remains an explicit integration step.
-
-`createYoutubeApiKeySearchAdapter()` is retained as explicitly named legacy API-key mode. `createConfiguredYoutubeSearchAdapter()` selects that mode only when `YOUTUBE_API_KEY` or `INNERTUBE_API_KEY` is present; otherwise it reports `search_not_configured`. No live search claim is made. The parser and no-key client seam are fixture-tested without network access.
+`src/youtube-search.ts` exposes `createInnertubeSearchAdapter(client)`, which posts `/youtubei/v1/search` through the `client.http.post` of a `youtubei` client, without an official Data API key. It parses raw `videoRenderer`/continuation nodes and returns normalized `{ items, continuation }`. `src/bootstrap.ts` supplies the client. The parser and adapter are fixture-tested without network access.
 
 Run `npm --prefix apps/control-plane run search:smoke [query]` for an optional no-secret smoke. It only checks the fixture-backed adapter seam and prints `SKIP` for live network access; live YouTube search is not exercised or claimed.
 

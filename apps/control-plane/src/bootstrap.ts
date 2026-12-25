@@ -1,6 +1,6 @@
 import { Client } from 'youtubei';
 import { createControlPlane, type ControlPlane } from './index.js';
-import { createVkaraInnertubeSearchAdapter } from './youtube-search.js';
+import { createInnertubeSearchAdapter } from './youtube-search.js';
 import { canReachYouTube } from './connectivity.js';
 import { createGoogleYouTubeSuggestionAdapter } from './suggest.js';
 
@@ -18,6 +18,6 @@ export type BootstrapOptions = {
 };
 
 export function createBootstrappedControlPlane(options: BootstrapOptions): ControlPlane {
-  const search = createVkaraInnertubeSearchAdapter(new Client({ oauth: { enabled: false } }));
+  const search = createInnertubeSearchAdapter(new Client({ oauth: { enabled: false } }));
   return createControlPlane({ checkOnline: canReachYouTube, ...options, search, suggest: createGoogleYouTubeSuggestionAdapter() });
 }

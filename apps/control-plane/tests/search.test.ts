@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
-import { createSearchAdapter, type SearchVideo } from '../src/search.js';
+import { type SearchAdapter, type SearchVideo } from '../src/search.js';
 
 const fixture: SearchVideo[] = [{
     id: 'abc123', title: 'Karaoke Song', channel: 'Sing King',
@@ -10,7 +10,7 @@ const fixture: SearchVideo[] = [{
 let planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
-async function start(search?: ReturnType<typeof createSearchAdapter>) {
+async function start(search?: SearchAdapter) {
     const plane = createControlPlane({ token: 'test-token', roomId: 'room-1', search });
     await plane.listen(0); planes.push(plane); return plane;
 }
@@ -21,10 +21,10 @@ async function request(plane: ControlPlane, path: string, init: RequestInit = {}
 describe('control-plane search adapter boundary', () => {
     it('returns normalized search results through POST /search', async () => {
         const calls: string[] = [];
-        const plane = await start(createSearchAdapter(async (query, continuation) => {
+        const plane = await start({ search: async (query, continuation) => {
             calls.push(`${query}:${continuation ?? ''}`);
             return { items: fixture, continuation: 'next-page' };
-        }));
+        } });
         const response = await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: 'karaoke' }) });
         expect(response.status).toBe(200);
         expect(await response.json()).toEqual({ items: fixture, continuation: 'next-page' });
@@ -33,9 +33,9 @@ describe('control-plane search adapter boundary', () => {
 
     it('passes continuation to the adapter and rejects blank queries', async () => {
         let received: [string, string | undefined] | undefined;
-        const plane = await start(createSearchAdapter(async (query, continuation) => {
+        const plane = await start({ search: async (query, continuation) => {
             received = [query, continuation]; return { items: [], continuation: null };
-        }));
+        } });
         expect((await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: ' song ', continuation: 'token' }) })).status).toBe(200);
         expect(received).toEqual(['song karaoke', 'token']);
         expect((await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: '   ' }) })).status).toBe(400);
@@ -43,9 +43,9 @@ describe('control-plane search adapter boundary', () => {
 
     it('appends " karaoke" to a query that lacks the keyword', async () => {
         const calls: string[] = [];
-        const plane = await start(createSearchAdapter(async (query) => {
+        const plane = await start({ search: async (query) => {
             calls.push(query); return { items: [], continuation: null };
-        }));
+        } });
         const response = await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: 'sweet caroline' }) });
         expect(response.status).toBe(200);
         expect(calls).toEqual(['sweet caroline karaoke']);
@@ -53,9 +53,9 @@ describe('control-plane search adapter boundary', () => {
 
     it('passes a query already containing karaoke through unmodified, preserving case and whitespace', async () => {
         const calls: string[] = [];
-        const plane = await start(createSearchAdapter(async (query) => {
+        const plane = await start({ search: async (query) => {
             calls.push(query); return { items: [], continuation: null };
-        }));
+        } });
         const response = await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: 'Sweet Caroline KARAOKE' }) });
         expect(response.status).toBe(200);
         expect(calls).toEqual(['Sweet Caroline KARAOKE']);
@@ -63,9 +63,9 @@ describe('control-plane search adapter boundary', () => {
 
     it('detects a mixed-case karaoke substring and skips the rewrite', async () => {
         const calls: string[] = [];
-        const plane = await start(createSearchAdapter(async (query) => {
+        const plane = await start({ search: async (query) => {
             calls.push(query); return { items: [], continuation: null };
-        }));
+        } });
         const response = await request(plane, '/search', { method: 'POST', body: JSON.stringify({ query: 'Bohemian Rhapsody Karaoke Version' }) });
         expect(response.status).toBe(200);
         expect(calls).toEqual(['Bohemian Rhapsody Karaoke Version']);
