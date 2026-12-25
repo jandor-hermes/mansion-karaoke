@@ -1,4 +1,5 @@
 import { parseLoadVideoCommand, type LoadVideoCommand, type LoadVideoResult, YOUTUBE_VIDEO_ID } from './load-video';
+import { serveTrackLoudness } from './loudness';
 import { PitchEngine } from './pitch/pitch-engine';
 import { clampSemitones, type PitchEngineStatus } from './pitch/pitch-messages';
 
@@ -72,6 +73,7 @@ function installPageBridge(): void {
     const player = () => document.getElementById('movie_player') as (HTMLElement & {
         getVideoData?: () => { video_id?: string; title?: string; author?: string };
         loadVideoById?: (options: { videoId: string; startSeconds: number }) => void;
+        getPlayerResponse?: () => unknown;
     }) | null;
     const adapter: YouTubePageAdapter = {
         dispatchNavigate(videoId) {
@@ -105,6 +107,7 @@ function installPageBridge(): void {
         getFullscreenElement: () => document.fullscreenElement,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     };
+    serveTrackLoudness(node, channel, () => player()?.getPlayerResponse?.());
     node.addEventListener(`karaoke-load-request-${channel}`, () => {
         void (async () => {
             try {
