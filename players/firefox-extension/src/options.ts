@@ -1,5 +1,5 @@
 /* global browser */
-import { DEFAULT_CONTROLLER_URL, parseOverlaySettings, parseStoredConfig } from './config';
+import { CONFIG_KEYS, DEFAULT_CONTROLLER_URL, parseOverlaySettings, parseStoredConfig } from './config';
 
 const form = document.querySelector<HTMLFormElement>('#config-form');
 const baseUrl = document.querySelector<HTMLInputElement>('#base-url');
@@ -10,7 +10,7 @@ const upNextSeconds = document.querySelector<HTMLInputElement>('#overlay-up-next
 const status = document.querySelector<HTMLElement>('#status');
 
 async function load() {
-    const config = parseStoredConfig(await browser.storage.local.get(['baseUrl', 'token', 'overlay']));
+    const config = parseStoredConfig(await browser.storage.local.get(CONFIG_KEYS));
     if (baseUrl) baseUrl.value = config.baseUrl;
     if (token) token.value = config.token;
     if (nowSinging) nowSinging.checked = config.overlay.nowSinging;

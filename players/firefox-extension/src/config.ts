@@ -46,6 +46,9 @@ export function parseExperimentSettings(value: unknown): ExperimentSettings {
 
 export type ExtensionConfig = { baseUrl: string; token: string; overlay: OverlaySettings; experiments: ExperimentSettings };
 
+/** The storage.local keys parseStoredConfig reads. */
+export const CONFIG_KEYS = ['baseUrl', 'token', 'overlay', 'experiments'];
+
 export function parseStoredConfig(value: unknown): ExtensionConfig {
     if (!value || typeof value !== 'object') return { baseUrl: DEFAULT_CONTROLLER_URL, token: '', overlay: { ...DEFAULT_OVERLAY_SETTINGS }, experiments: { ...DEFAULT_EXPERIMENT_SETTINGS } };
     const stored = value as { baseUrl?: unknown; token?: unknown; overlay?: unknown; experiments?: unknown };

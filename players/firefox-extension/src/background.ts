@@ -1,14 +1,14 @@
 /* global browser */
 import { CommandRouter, createControllerClient, createInitialPlayerState, type BrowserWindows, type PlayerState } from './index';
 import { enrichContentEvent, type ContentEvent } from './events';
-import { parseStoredConfig, type ExtensionConfig, type OverlaySettings } from './config';
+import { CONFIG_KEYS, parseStoredConfig, type ExtensionConfig, type OverlaySettings } from './config';
 import { singerLabel, type OverlayInfo } from './singer-overlay';
 import type { PlaybackEvent } from '../../../packages/playback-protocol/src';
 
 export async function startBackground(browserApi: typeof browser, options?: ExtensionConfig) {
     const state: PlayerState = createInitialPlayerState();
     const windows = (browserApi as unknown as { windows?: BrowserWindows & { update(id: number, options: { state: 'fullscreen' } | { focused: boolean }): Promise<unknown> } }).windows;
-    const stored = await browserApi.storage.local.get(['baseUrl', 'token', 'playerTabId']) as Record<string, unknown>;
+    const stored = await browserApi.storage.local.get([...CONFIG_KEYS, 'playerTabId']) as Record<string, unknown>;
     const log = (...args: unknown[]) => console.info('[karaoke-player]', ...args);
     let activeConfig = options ?? parseStoredConfig(stored);
     let router = new CommandRouter(browserApi.tabs, (id, message) => browserApi.tabs.sendMessage(id, message), windows,
@@ -185,7 +185,7 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         }
     });
     browserApi.storage.onChanged?.addListener((changes: Record<string, { newValue?: unknown }>) => {
-        if ('baseUrl' in changes || 'token' in changes || 'overlay' in changes || 'experiments' in changes) void browserApi.storage.local.get(['baseUrl', 'token', 'overlay', 'experiments']).then(value => {
+        if (CONFIG_KEYS.some(key => key in changes)) void browserApi.storage.local.get(CONFIG_KEYS).then(value => {
             const config = parseStoredConfig(value);
             if (config.baseUrl !== activeConfig.baseUrl || config.token !== activeConfig.token) configure(config);
             else {
