@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { Party, PartyError, type PartyOptions } from '../src/party.js';
+
+const song = (itemId: string, requestedBy = itemId) => ({
+    itemId,
+    videoId: 'dQw4w9WgXcQ',
+    requestedBy,
+    pitchSemitones: 0,
+});
+
+function setup(options: Partial<PartyOptions> = {}) {
+    const clock = { value: 1000 };
+    const party = new Party({ roomId: 'r', now: () => clock.value, ...options });
+    let sequence = 0;
+    const report = (type: 'playing' | 'ended' | 'error', details = {}) => {
+        const { commandId, itemId, videoId } = party.snapshot().activeCommand!;
+        const event = {
+            commandId,
+            itemId,
+            videoId,
+            roomId: 'r',
+            sequence: ++sequence,
+            timestamp: 7,
+        };
+        party.handleEvent({ ...event, type, code: 'UNPLAYABLE', message: 'Broken', ...details });
+    };
+    const commandTypes = () => {
+        const types: string[] = [];
+        for (let after = 0; ; after++) {
+            const { command } = party.pollCommand(after);
+            if (!command) return types;
+            types.push(command.type);
+        }
+    };
+    return { party, clock, report, commandTypes };
+}
+
+describe('Party', () => {
+    it('stops the current song before every kind of replacement', () => {
+        const { party, commandTypes } = setup();
+        party.add(song('a'));
+        party.add(song('b'));
+        party.add(song('c'));
+        party.playQueued('c');
+        party.playNow(song('d'));
+        party.skip('d');
+        expect(commandTypes()).toEqual(['play', 'skip', 'play', 'skip', 'play', 'skip', 'play']);
+        expect(party.songs()).toMatchObject({
+            current: { itemId: 'b' },
+            history: [
+                { itemId: 'd', reason: 'skipped' },
+                { itemId: 'c', reason: 'replaced' },
+                { itemId: 'a', reason: 'replaced' },
+            ],
+        });
+    });
+
+    it('counts a turn for the singer however the song was started', () => {
+        const start: Record<string, (party: Party) => void> = {
+            playNow: (party) => party.playNow(song('ann-1', 'Ann')),
+            playQueued: (party) => {
+                party.add(song('ann-1', 'Ann'));
+                party.playQueued('ann-1');
+            },
+            skip: (party) => {
+                party.add(song('ann-1', 'Ann'));
+                party.skip();
+            },
+        };
+        for (const [name, startAnn] of Object.entries(start)) {
+            const { party } = setup();
+            party.add(song('host'));
+            startAnn(party);
+            party.playNow(song('host-2', 'host'));
+            party.add(song('up-next', 'Eve'));
+            party.add(song('ann-2', 'Ann'));
+            party.add(song('bob', 'Bob'));
+            const queue = party.songs().queue.map((item) => item.itemId);
+            expect(queue, name).toEqual(['up-next', 'bob', 'ann-2']);
+        }
+    });
+
+    it('forgets the placement of a removed song', () => {
+        const { party } = setup();
+        for (const id of ['a', 'b', 'c']) party.add(song(id));
+        party.move('c', 0);
+        party.remove('c');
+        expect(party.add(song('c'))).toMatchObject({ placement: 'auto' });
+    });
+
+    it('returns songs without scheduling details, and history without placement', () => {
+        const { party, report } = setup();
+        party.add(song('a'));
+        expect(party.songs().current).toEqual({ ...song('a'), placement: 'auto' });
+        report('ended');
+        expect(party.songs().history).toEqual([{ ...song('a'), completedAt: 7, reason: 'ended' }]);
+    });
+
+    it('gives a restarted player the latest pitch', () => {
+        const { party } = setup();
+        party.add(song('a'));
+        party.setPitch('a', 3);
+        expect(party.pollCommand(0).command).toMatchObject({ type: 'play', pitchSemitones: 3 });
+    });
+
+    it('tells missing songs from actions that do not fit the current song', () => {
+        const { party } = setup();
+        party.add(song('a'));
+        const reasonFor = (action: () => void) => {
+            try {
+                action();
+            } catch (error) {
+                return error instanceof PartyError && error.reason;
+            }
+        };
+        for (const action of [
+            (id: string) => party.playQueued(id),
+            (id: string) => party.remove(id),
+            (id: string) => party.move(id, 0),
+        ]) {
+            expect(reasonFor(() => action('missing'))).toBe('not-found');
+            expect(reasonFor(() => action('a'))).toBe('conflict');
+        }
+        expect(reasonFor(() => party.skip('missing'))).toBe('conflict');
+    });
+
+    it('waits for a connection check after the failure before it skips a song', async () => {
+        const { party, clock, report } = setup({ checkOnline: async () => true });
+        party.add(song('a'));
+        party.add(song('b'));
+        report('error');
+        clock.value += 5_000;
+        party.tick();
+        expect(party.songs().current?.itemId).toBe('a');
+        await new Promise((resolve) => setImmediate(resolve));
+        party.tick();
+        expect(party.songs().current?.itemId).toBe('b');
+    });
+});
