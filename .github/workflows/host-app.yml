@@ -1,13 +1,16 @@
 name: Host app
 
 # Builds the self-contained app for every platform and starts each one on its own
-# operating system. Artifacts only: the released Mac app still comes from
-# macos-app.yml until this one has been proven on real computers.
+# operating system. Pushing a v* tag also publishes the archives as a GitHub
+# Release; the tag must match the version in package.json.
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
+    # Not applied to tag pushes, so every tag builds.
     paths: &paths
       - '.github/workflows/host-app.yml'
       - 'apps/control-plane/**'
@@ -24,7 +27,7 @@ permissions:
 
 concurrency:
   group: host-app-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   build:
@@ -35,8 +38,8 @@ jobs:
           - { target: linux-x64, runner: ubuntu-latest }
           - { target: linux-arm64, runner: ubuntu-24.04-arm }
           - { target: windows-x64, runner: windows-latest }
-          - { target: macos-arm64, runner: macos-15 }
-          - { target: macos-x64, runner: macos-15-intel }
+          - { target: macos-arm64, runner: macos-15, macho: arm64 }
+          - { target: macos-x64, runner: macos-15-intel, macho: x86_64 }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     defaults:
@@ -63,6 +66,11 @@ jobs:
       - name: Build
         run: bun run host:build --target ${{ matrix.target }}
 
+      # Starting the app is not enough: Rosetta runs an Intel program on Apple Silicon.
+      - name: Check the Mac architecture
+        if: matrix.macho
+        run: '[[ "$(lipo -archs "dist/host/${{ matrix.target }}/Mansion Karaoke.app/Contents/MacOS/Mansion Karaoke")" == "${{ matrix.macho }}" ]]'
+
       # Downloads Firefox from Mozilla, starts it with a fresh profile and waits
       # for the extension to connect to the controller.
       - name: Start the packaged app
@@ -76,3 +84,46 @@ jobs:
             dist/host/${{ matrix.target }}/Mansion-Karaoke-*.tar.gz
             dist/host/${{ matrix.target }}/*.sha256
           if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: Mansion-Karaoke-*
+          path: dist
+          merge-multiple: true
+
+      - name: Validate tag version
+        run: |
+          EXPECTED="${GITHUB_REF_NAME#v}"
+          for asset in dist/Mansion-Karaoke-*.zip dist/Mansion-Karaoke-*.tar.gz; do
+            case "$asset" in
+              "dist/Mansion-Karaoke-${EXPECTED}-Linux-"* | "dist/Mansion-Karaoke-${EXPECTED}-Windows-"* | "dist/Mansion-Karaoke-${EXPECTED}-macOS-"*) ;;
+              *) echo "Asset version does not match tag: $asset" >&2; exit 1 ;;
+            esac
+          done
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz > checksums.txt
+          # The setup guides have people check each download against its .sha256 file.
+          assets=(Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz Mansion-Karaoke-*.sha256 checksums.txt)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" \
+              --clobber \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Mansion Karaoke ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi
