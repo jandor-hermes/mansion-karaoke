@@ -11,3 +11,6 @@ node_modules
 apps/control-plane/dist/
 packaging/macos/release/
 players/firefox-extension/bun.lock
+
+# Personal Claude Code instructions
+CLAUDE.local.md
