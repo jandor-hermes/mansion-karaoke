@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { bumpVersion, nextVersion, versionFiles } from './bump-version.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 // Windows checkouts may use CRLF.
@@ -37,4 +39,44 @@ test('release checks the tag version and can safely rerun', () => {
 
 test('README accurately describes the Mac signature', () => {
   assert.match(read('README.md'), /ad-hoc signed, not Developer ID signed, and not notarized/);
+});
+
+test('the app and the Firefox extension have the same version', () => {
+  const [app, extension] = versionFiles.map((file) => JSON.parse(read(file)).version);
+  assert.equal(extension, app);
+});
+
+test('the next version resets the lower parts', () => {
+  assert.equal(nextVersion('0.1.9', 'patch'), '0.1.10');
+  assert.equal(nextVersion('0.1.9', 'minor'), '0.2.0');
+  assert.equal(nextVersion('0.1.9', 'major'), '1.0.0');
+  assert.throws(() => nextVersion('0.1.9', 'other'));
+  assert.throws(() => nextVersion('0.1.9-beta.1', 'patch'));
+});
+
+test('a bump changes only the version, and refuses files that disagree', (t) => {
+  const scratch = mkdtempSync(join(tmpdir(), 'karaoke-bump-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  for (const file of versionFiles) {
+    mkdirSync(dirname(join(scratch, file)), { recursive: true });
+    writeFileSync(join(scratch, file), read(file));
+  }
+  const { version } = JSON.parse(read('package.json'));
+
+  const next = bumpVersion(scratch, 'patch');
+  assert.equal(next, nextVersion(version, 'patch'));
+  for (const file of versionFiles) {
+    const expected = read(file).replace(`"${version}"`, `"${next}"`);
+    assert.equal(readFileSync(join(scratch, file), 'utf8'), expected);
+  }
+
+  writeFileSync(join(scratch, versionFiles[1]), '{ "version": "9.9.9" }');
+  assert.throws(() => bumpVersion(scratch, 'patch'), /has version 9\.9\.9/);
+});
+
+test('the release workflow starts the build itself, on the new tag', () => {
+  const bump = read('.github/workflows/release.yml');
+  assert.match(bump, /actions: write/);
+  assert.match(bump, /gh workflow run host-app\.yml --ref "v\$VERSION"/);
+  assert.match(build, /^ {2}workflow_dispatch:/m);
 });

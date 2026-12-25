@@ -30,6 +30,16 @@ bun run host:smoke --target linux-x64   # starts the packaged app hidden and wai
 
 Archives land in `dist/host/<target>/`. Mac builds need a Mac. Windows builds made elsewhere work without an icon or version details. The **Host app** GitHub Actions workflow builds and starts every target on its own system. Pushing a `v*` tag that matches the version in `package.json` also publishes the archives as a GitHub Release.
 
+### Release a new version
+
+Run the **Release** workflow from the Actions tab on `main`, or from a terminal:
+
+```sh
+gh workflow run release.yml -f bump=patch   # or minor, major
+```
+
+It raises the version in `package.json` and the Firefox extension's `manifest.json`, commits that to `main`, tags it, and starts the **Host app** workflow on the tag. The release appears once every platform has built and passed. If a build fails because of a temporary problem, rerun its failed jobs; running **Release** again would skip to the next version.
+
 ## Develop from source (macOS or Linux)
 
 The source workflow is a single shell script that runs unmodified in Bash on both macOS and Linux. It builds the Firefox extension and starts a controller from source for local testing.
