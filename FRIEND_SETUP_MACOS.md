@@ -1,7 +1,5 @@
 # Mansion Karaoke: Mac setup
 
-This guide is for the new all-in-one Mac app, which sets up its own copy of Firefox. [FRIEND_SETUP.md](FRIEND_SETUP.md) covers the older Mac app, where you load the Firefox extension yourself. The two apps have the same name, so follow the guide you were given with your download.
-
 You need macOS 13 or newer and an internet connection. You need nothing else installed. Guests need only a phone on the same Wi-Fi.
 
 ## 1. Download and check
@@ -19,7 +17,9 @@ cd ~/Downloads && shasum -a 256 -c Mansion-Karaoke-<version>-macOS-arm64.zip.sha
 
 It must end in `OK`. If it does not, delete both files and tell the person who sent you the link. (If it says the ZIP does not exist, your browser already unpacked it; download it again with another browser to check it.)
 
-Double-click the ZIP and drag **Mansion Karaoke** into **Applications**. If the older app is already there, choose **Keep Both** or rename the old one first.
+Double-click the ZIP and drag **Mansion Karaoke** into **Applications**.
+
+**If you used the older Mac app** (the one where you loaded the Firefox extension yourself): quit it and drag it from **Applications** to the Trash first, because both are named **Mansion Karaoke**. You no longer load anything into your own Firefox. The new app makes its own party token. You can also delete what the old one left behind: the **Mansion Karaoke Extension** folder on your Desktop, and `~/Library/Application Support/Mansion Karaoke` (not the folder ending in `Host`, which belongs to the new app).
 
 ## 2. Open it the first time
 
