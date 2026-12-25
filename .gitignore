@@ -15,9 +15,8 @@ players/firefox-extension/bun.lock
 # Personal Claude Code instructions
 CLAUDE.local.md
 
-# Vim swap and undo files
-*.swp
-*.swo
-*.swn
-*.un~
+# Editor working files
+# vim
+*.sw*
+
 4913

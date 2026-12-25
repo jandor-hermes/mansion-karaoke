@@ -2,6 +2,7 @@
  * permanent "Up next" card, rendered inside .html5-video-player so native
  * fullscreen retains it (same strategy as the join QR). */
 import type { OverlaySettings } from './config';
+import { EDGE_OFFSET, JOIN_QR_WIDTH } from './join-qr';
 
 export const SINGER_OVERLAY_ID = 'karaoke-singer-overlay';
 
@@ -65,9 +66,13 @@ export function updateSingerOverlay(documentLike: Document, info: OverlayInfo, s
     const nowSinging = host.querySelector('#karaoke-now-singing') as HTMLElement | null;
     const upNext = host.querySelector('#karaoke-up-next') as HTMLElement | null;
     if (!nowSinging || !upNext) return host;
-    applyStyle(host, 'position:absolute;left:18px;bottom:64px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;pointer-events:none;');
-    applyStyle(nowSinging, 'display:none;max-width:44vw;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font:700 15px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);');
-    applyStyle(upNext, 'display:none;max-width:44vw;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.5);color:rgba(255,255,255,.92);font:600 13px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);');
+    // Sized in vh so the TV reads the same from the couch at any resolution.
+    // Top-left keeps clear of the lyrics; `right` reserves the join QR's corner.
+    applyStyle(host, `position:absolute;top:${EDGE_OFFSET};left:${EDGE_OFFSET};right:calc(${EDGE_OFFSET} * 2 + ${JOIN_QR_WIDTH});z-index:2147483647;display:flex;flex-direction:column;align-items:flex-start;gap:clamp(6px,.75vh,18px);pointer-events:none;`);
+    const chip = 'display:none;box-sizing:border-box;width:fit-content;max-width:100%;padding:clamp(6px,.9vh,22px) clamp(12px,1.9vh,44px);border-radius:999px;box-shadow:0 .2vh 1.2vh rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);';
+    const fontSize = 'clamp(18px,3.33vh,96px)';
+    applyStyle(nowSinging, `${chip}background:rgba(0,0,0,.62);color:#fff;font:700 ${fontSize}/1.3 -apple-system,system-ui,sans-serif;`);
+    applyStyle(upNext, `${chip}background:rgba(0,0,0,.5);color:rgba(255,255,255,.92);font:600 ${fontSize}/1.3 -apple-system,system-ui,sans-serif;`);
     const currentLabel = settings.nowSinging && info.playing ? singerLabel(info.current) : '';
     if (currentLabel) { nowSinging.textContent = `🎤 ${currentLabel}`; nowSinging.style.display = 'block'; }
     else nowSinging.style.display = 'none';

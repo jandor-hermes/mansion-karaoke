@@ -1900,11 +1900,14 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
   // src/join-qr.ts
   var import_qrcode_generator = __toESM(require_qrcode(), 1);
   var JOIN_QR_ID = "karaoke-join-qr";
+  var EDGE_OFFSET = "clamp(12px,1.67vh,40px)";
+  var JOIN_QR_WIDTH = "clamp(140px,23.5vh,520px)";
+  var IMAGE_SIZE = "clamp(116px,19.45vh,430px)";
   function createJoinQrDataUrl(joinUrl) {
     const qr = (0, import_qrcode_generator.default)(0, "M");
     qr.addData(joinUrl);
     qr.make();
-    return qr.createDataURL(4, 2);
+    return qr.createDataURL(10, 20);
   }
   function installJoinQr(documentLike, joinUrl) {
     const parent = documentLike.querySelector(".html5-video-player") ?? documentLike.body;
@@ -1914,12 +1917,10 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       host = documentLike.createElement("div");
       host.id = JOIN_QR_ID;
       host.setAttribute("aria-label", "Scan to join the karaoke queue");
-      host.style.cssText = "position:absolute;top:18px;right:18px;z-index:2147483647;width:132px;padding:8px;border-radius:10px;background:rgba(255,255,255,.94);color:#111;text-align:center;font:700 12px/1.2 -apple-system,system-ui,sans-serif;box-shadow:0 3px 14px rgba(0,0,0,.5);pointer-events:none;";
+      host.style.cssText = `position:absolute;top:${EDGE_OFFSET};right:${EDGE_OFFSET};z-index:2147483647;box-sizing:border-box;width:${JOIN_QR_WIDTH};padding:clamp(8px,1.1vh,26px) 4px;border-radius:clamp(10px,1.3vh,30px);background:rgba(255,255,255,.94);color:#111;text-align:center;font:700 clamp(12px,2.22vh,48px)/1.2 -apple-system,system-ui,sans-serif;overflow-wrap:anywhere;box-shadow:0 .3vh 1.4vh rgba(0,0,0,.5);pointer-events:none;`;
       const image2 = documentLike.createElement("img");
       image2.alt = "";
-      image2.width = 116;
-      image2.height = 116;
-      image2.style.cssText = "display:block;width:116px;height:116px;margin:0 auto 5px;image-rendering:pixelated;";
+      image2.style.cssText = `display:block;width:${IMAGE_SIZE};height:${IMAGE_SIZE};margin:0 auto clamp(4px,.5vh,12px);image-rendering:pixelated;`;
       const label = documentLike.createElement("div");
       label.textContent = "Scan to join";
       host.append(image2, label);
@@ -1974,9 +1975,11 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     const nowSinging = host.querySelector("#karaoke-now-singing");
     const upNext = host.querySelector("#karaoke-up-next");
     if (!nowSinging || !upNext) return host;
-    applyStyle(host, "position:absolute;left:18px;bottom:64px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;pointer-events:none;");
-    applyStyle(nowSinging, "display:none;max-width:44vw;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.62);color:#fff;font:700 15px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);");
-    applyStyle(upNext, "display:none;max-width:44vw;padding:7px 13px;border-radius:999px;background:rgba(0,0,0,.5);color:rgba(255,255,255,.92);font:600 13px/1.3 -apple-system,system-ui,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);");
+    applyStyle(host, `position:absolute;top:${EDGE_OFFSET};left:${EDGE_OFFSET};right:calc(${EDGE_OFFSET} * 2 + ${JOIN_QR_WIDTH});z-index:2147483647;display:flex;flex-direction:column;align-items:flex-start;gap:clamp(6px,.75vh,18px);pointer-events:none;`);
+    const chip = "display:none;box-sizing:border-box;width:fit-content;max-width:100%;padding:clamp(6px,.9vh,22px) clamp(12px,1.9vh,44px);border-radius:999px;box-shadow:0 .2vh 1.2vh rgba(0,0,0,.45);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px);";
+    const fontSize = "clamp(18px,3.33vh,96px)";
+    applyStyle(nowSinging, `${chip}background:rgba(0,0,0,.62);color:#fff;font:700 ${fontSize}/1.3 -apple-system,system-ui,sans-serif;`);
+    applyStyle(upNext, `${chip}background:rgba(0,0,0,.5);color:rgba(255,255,255,.92);font:600 ${fontSize}/1.3 -apple-system,system-ui,sans-serif;`);
     const currentLabel = settings.nowSinging && info.playing ? singerLabel(info.current) : "";
     if (currentLabel) {
       nowSinging.textContent = `\u{1F3A4} ${currentLabel}`;
