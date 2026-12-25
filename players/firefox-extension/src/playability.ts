@@ -1,4 +1,5 @@
-import { YOUTUBE_VIDEO_ID, type BridgeNode } from './load-video';
+import { answerBridge, askBridge, type BridgeNode } from './bridge';
+import { YOUTUBE_VIDEO_ID } from './load-video';
 
 /** YouTube's reason for refusing to play this video, or null while it is playable or not yet known.
  * Unavailable videos never raise a media error, so this is the only signal. */
@@ -19,25 +20,15 @@ export function unplayableReason(playerResponse: unknown, loadedVideoId: string 
 
 /** Page side: answers from the player, which content scripts cannot call. */
 export function serveUnplayableReason(node: BridgeNode, channel: string, getPlayer: () => { response: unknown; videoId: string | undefined }): void {
-    node.addEventListener(`karaoke-playability-request-${channel}`, () => {
-        const videoId = node.dataset.karaokePlayabilityRequest ?? '';
-        let reason: string | null = null;
-        try {
-            const player = getPlayer();
-            reason = unplayableReason(player.response, player.videoId, videoId);
-        } catch { /* the player is not ready */ }
-        node.dataset.karaokePlayabilityResponse = JSON.stringify({ videoId, reason });
+    answerBridge(node, channel, 'Playability', videoId => {
+        const player = getPlayer();
+        return unplayableReason(player.response, player.videoId, videoId);
     });
 }
 
-/** Content side. Synchronous, like requestTrackLoudness. */
+/** Content side. */
 export function requestUnplayableReason(node: BridgeNode, channel: string, videoId: string): string | null {
     if (!YOUTUBE_VIDEO_ID.test(videoId)) return null;
-    delete node.dataset.karaokePlayabilityResponse;
-    node.dataset.karaokePlayabilityRequest = videoId;
-    node.dispatchEvent(new Event(`karaoke-playability-request-${channel}`));
-    try {
-        const response = JSON.parse(node.dataset.karaokePlayabilityResponse ?? 'null') as { videoId?: unknown; reason?: unknown } | null;
-        return response?.videoId === videoId && typeof response.reason === 'string' && response.reason ? response.reason : null;
-    } catch { return null; }
+    const reason = askBridge(node, channel, 'Playability', videoId);
+    return typeof reason === 'string' && reason ? reason : null;
 }

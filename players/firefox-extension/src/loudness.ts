@@ -1,4 +1,5 @@
-import { YOUTUBE_VIDEO_ID, type BridgeNode } from './load-video';
+import { answerBridge, askBridge, type BridgeNode } from './bridge';
+import { YOUTUBE_VIDEO_ID } from './load-video';
 
 /** Every song is scaled to this level. YouTube aims for -14 but only turns loud
  * videos down; aiming lower lets most quiet ones match without a boost. */
@@ -29,23 +30,12 @@ export function normalizedVolume(volume: number, lufs: number | null): number {
 
 /** Page side: answers from the player, which content scripts cannot call. */
 export function serveTrackLoudness(node: BridgeNode, channel: string, getPlayerResponse: () => unknown): void {
-    node.addEventListener(`karaoke-loudness-request-${channel}`, () => {
-        const videoId = node.dataset.karaokeLoudnessRequest ?? '';
-        let lufs: number | null = null;
-        try { lufs = trackLoudness(getPlayerResponse(), videoId); } catch { /* the player is not ready */ }
-        node.dataset.karaokeLoudnessResponse = JSON.stringify({ videoId, lufs });
-    });
+    answerBridge(node, channel, 'Loudness', videoId => trackLoudness(getPlayerResponse(), videoId));
 }
 
-/** Content side. DOM events dispatch synchronously, so the answer is there on
- * return; it is null until the page bridge has loaded. */
+/** Content side. */
 export function requestTrackLoudness(node: BridgeNode, channel: string, videoId: string): number | null {
     if (!YOUTUBE_VIDEO_ID.test(videoId)) return null;
-    delete node.dataset.karaokeLoudnessResponse;
-    node.dataset.karaokeLoudnessRequest = videoId;
-    node.dispatchEvent(new Event(`karaoke-loudness-request-${channel}`));
-    try {
-        const response = JSON.parse(node.dataset.karaokeLoudnessResponse ?? 'null') as { videoId?: unknown; lufs?: unknown } | null;
-        return response?.videoId === videoId && typeof response.lufs === 'number' && Number.isFinite(response.lufs) ? response.lufs : null;
-    } catch { return null; }
+    const lufs = askBridge(node, channel, 'Loudness', videoId);
+    return typeof lufs === 'number' && Number.isFinite(lufs) ? lufs : null;
 }

@@ -37,17 +37,17 @@ function fakePitchBridge(nodes: Setup['createdNodes']) {
  const requests: Array<{requestId:string;semitones:number}> = [];
  bridge.addEventListener(`karaoke-pitch-request-${channel}`,()=>{
   const req=JSON.parse(bridge.dataset.karaokePitchRequest); requests.push(req);
-  bridge.dataset.karaokePitchResponse=JSON.stringify({requestId:req.requestId,status:req.semitones===0?'bypassed':'applied',semitones:req.semitones});
+  bridge.dataset.karaokePitchResponse=JSON.stringify({requestId:req.requestId,result:{status:req.semitones===0?'bypassed':'applied',semitones:req.semitones}});
   bridge.dispatchEvent(new Event(`karaoke-pitch-response-${channel}`));
  });
- bridge.addEventListener(`karaoke-pitch-inspect-${channel}`,()=>{
-  const req=JSON.parse(bridge.dataset.karaokePitchRequest);
-  bridge.dataset.karaokePitchResponse=JSON.stringify({requestId:req.requestId,status:'bypassed',semitones:0});
-  bridge.dispatchEvent(new Event(`karaoke-pitch-response-${channel}`));
+ bridge.addEventListener(`karaoke-pitchinspect-request-${channel}`,()=>{
+  const req=JSON.parse(bridge.dataset.karaokePitchInspectRequest);
+  bridge.dataset.karaokePitchInspectResponse=JSON.stringify({requestId:req.requestId,result:{status:'bypassed',semitones:0}});
+  bridge.dispatchEvent(new Event(`karaoke-pitchinspect-response-${channel}`));
  });
  bridge.addEventListener(`karaoke-load-request-${channel}`,()=>{
-  const req=JSON.parse(bridge.dataset.karaokeRequest);
-  bridge.dataset.karaokeResponse=JSON.stringify({requestId:req.requestId,result:{ok:true,mode:'player-api',videoId:req.videoId,fullscreenRetained:false}});
+  const req=JSON.parse(bridge.dataset.karaokeLoadRequest);
+  bridge.dataset.karaokeLoadResponse=JSON.stringify({requestId:req.requestId,result:{ok:true,mode:'player-api',videoId:req.videoId,fullscreenRetained:false}});
   bridge.dispatchEvent(new Event(`karaoke-load-response-${channel}`));
  });
  return requests;

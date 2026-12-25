@@ -1,5 +1,6 @@
 /* global browser */
 import { applyPresentation, clickYouTubeFullscreenButton, logPresentationDiagnostics, presentationMessage, activateTheaterMode } from './presentation';
+import { bridgeRequest } from './bridge';
 import { parseLoadVideoCommand, requestPageLoad } from './load-video';
 import { installJoinQr } from './join-qr';
 import { hideSingerOverlay, installSingerOverlay, showSingerOverlay, singerLabel, updateSingerOverlay, type OverlayInfo } from './singer-overlay';
@@ -46,12 +47,19 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     // Server-authorized pitch (pitchSet / play-carried). Independent of the debug
     // opt-in; carries the same retirement/reset lifecycle.
     let serverPitch = false;
+    const requestPitchChange = (semitones: number) => bridgeRequest(bridgeNode, channel, 'Pitch', { semitones },
+        semitones === 0 ? 3000 : 30000, 'pitch bridge response timed out');
+    const inspectPitchStatus = async () => {
+        // Identity as of the request, not the response.
+        const identity = { loadGeneration, videoId: session?.videoId ?? '', itemId: session?.itemId ?? '', commandId: session?.commandId ?? '' };
+        return { ...await bridgeRequest(bridgeNode, channel, 'PitchInspect', {}, 3000, 'pitch inspect timed out'), ...identity };
+    };
     async function retirePitchExperiment(): Promise<Record<string, unknown> | null> {
         const active = pitchEnabled || serverPitch;
         pitchEnabled = false;
         pitchVideoId = null;
         serverPitch = false;
-        return active ? requestPitchChange(bridgeNode, channel, 0) : null;
+        return active ? requestPitchChange(0) : null;
     }
     // Singer overlay state: labels arrive from the background poll; the
     // remaining-time visibility for the timed "Up next" card is computed
@@ -260,11 +268,11 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         // Pitch debug commands — only respond if explicitly enabled
         if (message.type === 'pitchDebug' && typeof message.semitones === 'number') {
             if (!pitchEnabled) return { ok: false, error: 'pitch not enabled for this tab' };
-            return requestPitchChange(bridgeNode, channel, clampSemitones(message.semitones));
+            return requestPitchChange(clampSemitones(message.semitones));
         }
         if (message.type === 'inspectPitch') {
             if (!pitchEnabled) return { ok: false, error: 'pitch not enabled for this tab' };
-            return inspectPitchStatus(bridgeNode, channel, session, loadGeneration);
+            return inspectPitchStatus();
         }
         // Server-authorized pitch: applies without the debug opt-in, but only
         // for the currently loaded playback generation and item identity.
@@ -275,7 +283,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                 return { ok: false, error: 'stale or mismatched pitch identity' };
             }
             let ok = true;
-            try { await requestPitchChange(bridgeNode, channel, semitones); }
+            try { await requestPitchChange(semitones); }
             catch (error) {
                 // Pitch is nonterminal: never an item error.
                 ok = false;
@@ -323,7 +331,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                     // Play-carried pitch: apply only for this command's generation,
                     // after the video is confirmed loaded. Failures bypass silently.
                     if (result.ok && next.pitchSemitones && next.pitchSemitones !== 0 && generation === loadGeneration && session === next) {
-                        try { await requestPitchChange(bridgeNode, channel, next.pitchSemitones); }
+                        try { await requestPitchChange(next.pitchSemitones); }
                         catch (error) { console.warn('[karaoke-player] play-carried pitch apply failed (bypassed)', error); }
                         if (generation === loadGeneration && session === next) serverPitch = true;
                     }
@@ -345,71 +353,3 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     });
     return observer;
 }
-
-// --- Pitch POC helpers ---
-
-async function requestPitchChange(
-    node: HTMLElement,
-    channel: string,
-    semitones: number,
-): Promise<Record<string, unknown>> {
-    const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    return new Promise((resolve, reject) => {
-        const responseEvent = `karaoke-pitch-response-${channel}`;
-        const timeout = setTimeout(() => {
-            node.removeEventListener(responseEvent, onResponse);
-            reject(new Error('pitch bridge response timed out'));
-        }, semitones === 0 ? 3000 : 30000);
-        const onResponse = () => {
-            try {
-                const data = JSON.parse(node.dataset.karaokePitchResponse ?? 'null') as Record<string, unknown> | null;
-                // Verify requestId matches to avoid cross-call confusion
-                if (data && data.requestId === requestId) {
-                    clearTimeout(timeout);
-                    node.removeEventListener(responseEvent, onResponse);
-                    resolve(data);
-                }
-            } catch { /* retry */ }
-        };
-        node.addEventListener(responseEvent, onResponse);
-        node.dataset.karaokePitchRequest = JSON.stringify({ requestId, semitones });
-        node.dispatchEvent(new Event(`karaoke-pitch-request-${channel}`));
-    });
-}
-
-async function inspectPitchStatus(
-    node: HTMLElement,
-    channel: string,
-    session: Session | null,
-    loadGeneration: number,
-): Promise<Record<string, unknown>> {
-    const requestId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    return new Promise((resolve, reject) => {
-        const responseEvent = `karaoke-pitch-response-${channel}`;
-        const timeout = setTimeout(() => {
-            node.removeEventListener(responseEvent, onResponse);
-            reject(new Error('pitch inspect timed out'));
-        }, 3000);
-        const onResponse = () => {
-            try {
-                const data = JSON.parse(node.dataset.karaokePitchResponse ?? 'null') as Record<string, unknown> | null;
-                if (data && data.requestId === requestId) {
-                    clearTimeout(timeout);
-                    node.removeEventListener(responseEvent, onResponse);
-                    resolve({
-                        ...data,
-                        loadGeneration,
-                        videoId: session?.videoId ?? '',
-                        itemId: session?.itemId ?? '',
-                        commandId: session?.commandId ?? '',
-                    });
-                }
-            } catch { /* retry */ }
-        };
-        node.addEventListener(responseEvent, onResponse);
-        node.dataset.karaokePitchRequest = JSON.stringify({ requestId });
-        node.dispatchEvent(new Event(`karaoke-pitch-inspect-${channel}`));
-    });
-}
-
-if (typeof browser !== 'undefined') installYouTubeContentScript();

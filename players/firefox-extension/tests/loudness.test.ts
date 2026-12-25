@@ -57,7 +57,7 @@ describe('loudness bridge', () => {
     });
     it('does not reuse an earlier answer', () => {
         const node = bridgeNode();
-        node.dataset.karaokeLoudnessResponse = JSON.stringify({ videoId: VIDEO, lufs: -6 });
+        node.dataset.karaokeLoudnessResponse = JSON.stringify({ videoId: VIDEO, value: -6 });
         expect(requestTrackLoudness(node, 'c', VIDEO)).toBeNull();
     });
 });
