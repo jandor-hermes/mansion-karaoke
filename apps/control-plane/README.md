@@ -51,11 +51,11 @@ CORS: the control plane allows the Firefox extension origin plus same-LAN `http:
 - `GET /status` includes newest-first `history` for ended, skipped, and replaced songs (up to 100 entries in memory)
 - `POST /queue/remove` — JSON `{ "itemId": "song-1" }`; removes a queued item and returns `{ "queue": [...] }`. Returns `409` for the currently playing item (skip instead) and `404` if the item is not queued.
 - `POST /queue/move` — JSON `{ "itemId": "song-1", "position": 0 }`; 0-based index within the remaining queue, invalid positions are clamped. Returns `400` for the currently playing item or an unknown itemId, plus the updated `{ "queue": [...] }` on success.
-- `GET /command?after=<sequence>` — returns the next command after the provider's last applied sequence, or `{ command: null, sequence }`
+- `GET /player` — what the player should be doing now: the song to play (`play`, or `null`), `paused`, `volume`, the songs for the TV overlay, and counters for requests that are not a state (`fullscreenRequests`, and `pauseRequests` so that pressing Resume again retries blocked playback). Schema: `desiredPlayerStateSchema` in `packages/playback-protocol`
 - `POST /events` — accepts schemas from `packages/playback-protocol` (an `ended` event for the current item advances the queue)
 - `POST /control/pause`, `/control/resume`, `/control/skip`
 - `POST /control/volume` — JSON `{ "volume": 0.0..1.0 }`
-- `GET /status` — current item, queued items, `upcoming` (queued items in real play order, with the estimated wait for each), and command sequence
+- `GET /status` — current item, queued items, `upcoming` (queued items in real play order, with the estimated wait for each)
 - `POST /search` — JSON `{ "query": "karaoke", "continuation": "optional-token" }`; delegates to an injected search adapter. Without one, returns `503 { "error": "search_not_configured" }`.
 - `GET /suggest?q=...` — no-key YouTube autocomplete suggestions; authenticated like the other API routes.
 
@@ -65,7 +65,7 @@ CORS: the control plane allows the Firefox extension origin plus same-LAN `http:
 
 Run `npm --prefix apps/control-plane run search:smoke [query]` for an optional no-secret smoke. It only checks the fixture-backed adapter seam and prints `SKIP` for live network access; live YouTube search is not exercised or claimed.
 
-The command sequence is monotonic. A provider can persist its last sequence and resume polling after an extension restart without replaying already-applied commands. Queue authority stays in this service.
+The player polls `GET /player` and applies whatever differs from what it did last, so it needs no saved position after a restart. Each start of a song has its own `commandId`, which the player sends back in its events. `instanceId` changes when this service restarts. Queue authority stays in this service.
 
 ## Tests
 

@@ -13,7 +13,7 @@ function setup(options: Partial<PartyOptions> = {}) {
     const party = new Party({ roomId: 'r', now: () => clock.value, ...options });
     let sequence = 0;
     const report = (type: 'playing' | 'ended' | 'error', details = {}) => {
-        const { commandId, itemId, videoId } = party.snapshot().activeCommand!;
+        const { commandId, itemId, videoId } = party.desiredPlayerState().play!;
         const event = {
             commandId,
             itemId,
@@ -24,27 +24,19 @@ function setup(options: Partial<PartyOptions> = {}) {
         };
         party.handleEvent({ ...event, type, code: 'UNPLAYABLE', message: 'Broken', ...details });
     };
-    const commandTypes = () => {
-        const types: string[] = [];
-        for (let after = 0; ; after++) {
-            const { command } = party.pollCommand(after);
-            if (!command) return types;
-            types.push(command.type);
-        }
-    };
-    return { party, clock, report, commandTypes };
+    return { party, clock, report };
 }
 
 describe('Party', () => {
-    it('stops the current song before every kind of replacement', () => {
-        const { party, commandTypes } = setup();
+    it('records what was cut short by every kind of replacement', () => {
+        const { party } = setup();
         party.add(song('a'));
         party.add(song('b'));
         party.add(song('c'));
         party.playQueued('c');
         party.playNow(song('d'));
         party.skip('d');
-        expect(commandTypes()).toEqual(['play', 'skip', 'play', 'skip', 'play', 'skip', 'play']);
+        expect(party.desiredPlayerState().play).toMatchObject({ itemId: 'b' });
         expect(party.songs()).toMatchObject({
             current: { itemId: 'b' },
             history: [
@@ -100,7 +92,7 @@ describe('Party', () => {
         const { party } = setup();
         party.add(song('a'));
         party.setPitch('a', 3);
-        expect(party.pollCommand(0).command).toMatchObject({ type: 'play', pitchSemitones: 3 });
+        expect(party.desiredPlayerState().play).toMatchObject({ pitchSemitones: 3 });
     });
 
     it('tells missing songs from actions that do not fit the current song', () => {
@@ -135,5 +127,19 @@ describe('Party', () => {
         await new Promise((resolve) => setImmediate(resolve));
         party.tick();
         expect(party.songs().current?.itemId).toBe('b');
+    });
+
+    it('tells the player who sings now and who really sings next', () => {
+        const { party, report } = setup();
+        expect(party.desiredPlayerState().overlay).toEqual({ current: null, next: null, playing: false });
+        party.add({ ...song('a1', 'Ann'), title: 'A1' });
+        party.add({ ...song('a2', 'Ann'), title: 'A2' });
+        party.add({ ...song('b1', 'Bob'), title: 'B1' });
+        party.move('a2', 0);
+        const next = party.snapshot().upcoming[0].itemId;
+        const { overlay } = party.desiredPlayerState();
+        expect(overlay).toMatchObject({ current: { title: 'A1', requestedBy: 'Ann' }, playing: true });
+        report('ended');
+        expect(party.songs().current).toMatchObject({ itemId: next, title: overlay.next?.title });
     });
 });

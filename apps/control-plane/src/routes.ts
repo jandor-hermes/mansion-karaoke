@@ -6,6 +6,7 @@ import {
     pitchSemitonesValueSchema,
     playbackEventSchema,
     videoIdSchema,
+    volumeSchema,
 } from '../../../packages/playback-protocol/src/index.js';
 import { saveAutoKjSetting } from './auto-kj-setting.js';
 import { PartyError, type Party, type QueueItem } from './party.js';
@@ -113,10 +114,9 @@ export function createRoutes(context: RouteContext): Partial<Record<string, Rout
             }
         },
 
-        'GET /command': (_request, params) => {
-            const command = party.pollCommand(Number(params.get('after') ?? 0));
+        'GET /player': () => {
             context.onProviderPoll?.();
-            return [200, command];
+            return [200, party.desiredPlayerState()];
         },
 
         'POST /events': async (request) => {
@@ -218,18 +218,19 @@ export function createRoutes(context: RouteContext): Partial<Record<string, Rout
         },
 
         'POST /control/pause': () => {
-            party.pause();
+            party.setPaused(true);
             return [204];
         },
 
         'POST /control/resume': () => {
-            party.resume();
+            party.setPaused(false);
             return [204];
         },
 
         'POST /control/volume': async (request) => {
-            // Checked by the command schema, whose message goes back to the client.
-            party.setVolume((await readBody(request)).volume as number);
+            const volume = volumeSchema.safeParse((await readBody(request)).volume);
+            if (!volume.success) throw new HttpError(400, 'volume must be between 0 and 1');
+            party.setVolume(volume.data);
             return [204];
         },
     };

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import {
-    playbackCommandSchema,
-    type PlaybackCommand,
-    type PlaybackEvent,
+import type {
+    DesiredPlayerState,
+    Play,
+    PlaybackEvent,
 } from '../../../packages/playback-protocol/src/index.js';
 import {
     chooseInsertionIndex,
@@ -47,7 +47,6 @@ type Entry = SchedulingItem & { song: QueueItem };
 type InterruptReason = 'skipped' | 'replaced' | 'failed';
 type CompletionReason = 'ended' | InterruptReason;
 type PlayedSong = QueueItem & { completedAt: number; reason: CompletionReason };
-type CommandOf<Type extends PlaybackCommand['type']> = Extract<PlaybackCommand, { type: Type }>;
 
 export type PartyOptions = {
     roomId: string;
@@ -68,6 +67,7 @@ export class PartyError extends Error {
 }
 
 const serialize = ({ song, placement }: Entry) => ({ ...song, placement });
+const overlaySong = ({ song: { title, requestedBy } }: Entry) => ({ title, requestedBy });
 
 /** The songs, singers and playback of one party. Knows nothing about HTTP or
  * files, and has no timers: call `tick` often to let time-based changes happen. */
@@ -87,9 +87,11 @@ export class Party {
     private turns = 0;
 
     private readonly instanceId = randomUUID();
-    private readonly commands: Array<{ sequence: number; command: PlaybackCommand }> = [];
-    private sequence = 0;
-    private activeCommand: CommandOf<'play'> | null = null;
+    /** What the player should be doing. It reads this through `desiredPlayerState`. */
+    private activePlay: Play | null = null;
+    private paused = false;
+    private pauseRequests = 0;
+    private fullscreenRequests = 0;
 
     private readonly playback: {
         state: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -97,7 +99,6 @@ export class Party {
         lastSeen: number | null;
         volume: number;
     } = { state: 'idle', error: null, lastSeen: null, volume: 0.75 };
-    private desiredPaused = false;
     /** Last reported position in the current song; `at` is null while it is not moving. */
     private progress: { seconds: number; at: number | null } = { seconds: 0, at: null };
     private loadingDeadline: number | null = null;
@@ -107,7 +108,7 @@ export class Party {
     private failedSong: { commandId: string; skipAt: number } | null = null;
     private failedSongsInARow = 0;
     private offline = false;
-    /** The failed song's command, once the connection was seen working after the failure. */
+    /** The failed song's commandId, once the connection was seen working after the failure. */
     private onlineFor: string | null = null;
     private onlineCheckRunning = false;
     private nextOnlineCheckAt = 0;
@@ -202,33 +203,22 @@ export class Party {
             : this.queue.find((queued) => queued.itemId === itemId);
         if (!entry) throw new PartyError('not-found', 'item not found');
         entry.song.pitchSemitones = pitchSemitones;
-        if (isCurrent && this.activeCommand) {
-            // Also changes the logged play command, so a restarted player gets the new pitch.
-            this.activeCommand.pitchSemitones = pitchSemitones;
-            const playCommandId = this.activeCommand.commandId;
-            this.issue('setPitch', { pitchSemitones, playCommandId, itemId });
-        }
+        if (isCurrent && this.activePlay) this.activePlay.pitchSemitones = pitchSemitones;
     }
 
     // Player controls
 
-    pause(): void {
-        this.issue('pause');
-        this.desiredPaused = true;
+    setPaused(paused: boolean): void {
+        this.paused = paused;
+        this.pauseRequests++;
     }
 
-    resume(): void {
-        this.issue('resume');
-        this.desiredPaused = false;
-    }
-
-    /** Throws if the volume is not between 0 and 1. */
     setVolume(volume: number): void {
-        this.playback.volume = this.issue('setVolume', { volume }).volume;
+        this.playback.volume = volume;
     }
 
     fullscreen(): void {
-        this.issue('fullscreen');
+        this.fullscreenRequests++;
     }
 
     // Reading the party
@@ -246,12 +236,10 @@ export class Party {
         const { lastSeen } = this.playback;
         return {
             roomId: this.roomId,
-            instanceId: this.instanceId,
             current,
             queue,
             upcoming: this.upcoming(),
             history,
-            sequence: this.sequence,
             playback: {
                 ...this.playback,
                 // Decided here because phone clocks can be far off from this one.
@@ -259,21 +247,30 @@ export class Party {
                 skipping: this.isSkippingFailedSong() && !this.offline,
                 offline: this.offline,
             },
-            activeCommand: this.activeCommand,
-            desiredPaused: this.desiredPaused,
             autoKj: { enabled: this.autoKjEnabled },
         };
     }
 
     // The player
 
-    /** The player's poll for the first command after `sequence`, which also shows it is alive. */
-    pollCommand(sequence: number) {
+    /** The player's poll, which also shows it is alive. */
+    desiredPlayerState(): DesiredPlayerState {
         this.playback.lastSeen = this.now();
-        const next = this.commands.find((entry) => entry.sequence > sequence);
+        const { state, volume } = this.playback;
+        const nextId = this.upcoming()[0]?.itemId;
+        const next = this.queue.find((entry) => entry.itemId === nextId);
         return {
-            ...(next ?? { command: null, sequence: this.sequence }),
             instanceId: this.instanceId,
+            play: this.activePlay,
+            paused: this.paused,
+            pauseRequests: this.pauseRequests,
+            fullscreenRequests: this.fullscreenRequests,
+            volume,
+            overlay: {
+                current: this.current && overlaySong(this.current),
+                next: next ? overlaySong(next) : null,
+                playing: state === 'playing' || state === 'loading',
+            },
         };
     }
 
@@ -287,7 +284,7 @@ export class Party {
             event.roomId !== this.roomId ||
             event.itemId !== song.itemId ||
             event.videoId !== song.videoId ||
-            event.commandId !== this.activeCommand?.commandId
+            event.commandId !== this.activePlay?.commandId
         ) {
             throw new PartyError('conflict', 'stale playback identity');
         }
@@ -351,12 +348,12 @@ export class Party {
         }
         if (!this.checkOnline || this.onlineCheckRunning) return;
         if (this.now() < this.nextOnlineCheckAt) return;
-        const commandId = this.activeCommand?.commandId ?? null;
+        const commandId = this.activePlay?.commandId ?? null;
         this.onlineCheckRunning = true;
         this.nextOnlineCheckAt = this.now() + ONLINE_CHECK_MS;
         const online = await this.checkOnline().catch(() => false);
         this.onlineCheckRunning = false;
-        if (this.playback.state !== 'error' || this.activeCommand?.commandId !== commandId) return;
+        if (this.playback.state !== 'error' || this.activePlay?.commandId !== commandId) return;
         const cameBack = online && this.offline;
         this.offline = !online;
         if (online) this.onlineFor = commandId;
@@ -378,7 +375,7 @@ export class Party {
         return (
             this.failedSong !== null &&
             this.playback.state === 'error' &&
-            this.failedSong.commandId === this.activeCommand?.commandId
+            this.failedSong.commandId === this.activePlay?.commandId
         );
     }
 
@@ -402,11 +399,9 @@ export class Party {
         this.startNext();
     }
 
-    /** Stops the current song, if any. The caller decides what plays instead. */
+    /** Records that the current song, if any, was cut short. The caller decides what plays instead. */
     private interrupt(reason: InterruptReason): void {
-        if (!this.current) return;
-        this.issue('skip');
-        this.remember(this.current.song, reason, this.now());
+        if (this.current) this.remember(this.current.song, reason, this.now());
     }
 
     private remember(song: QueueItem, reason: CompletionReason, completedAt: number): void {
@@ -423,7 +418,7 @@ export class Party {
             this.start(next);
         } else {
             this.current = null;
-            this.activeCommand = null;
+            this.activePlay = null;
         }
     }
 
@@ -435,29 +430,21 @@ export class Party {
     }
 
     private play({ itemId, videoId, pitchSemitones }: QueueItem): void {
-        this.activeCommand = this.issue('play', { itemId, videoId, position: 0, pitchSemitones });
+        const { roomId } = this;
+        this.activePlay = {
+            commandId: randomUUID(),
+            roomId,
+            itemId,
+            videoId,
+            position: 0,
+            pitchSemitones,
+        };
         this.playback.state = 'loading';
         this.playback.error = null;
-        this.desiredPaused = false;
+        this.paused = false;
         this.progress = { seconds: 0, at: null };
         this.loadingDeadline = this.now() + LOADING_TIMEOUT_MS;
         this.lastEventSequence = 0;
-    }
-
-    /** Appends to the log the player polls; nothing else writes to it. */
-    private issue<Type extends PlaybackCommand['type']>(
-        type: Type,
-        details: Record<string, unknown> = {},
-    ): CommandOf<Type> {
-        const command = playbackCommandSchema.parse({
-            ...details,
-            type,
-            commandId: randomUUID(),
-            roomId: this.roomId,
-            issuedAt: this.now(),
-        }) as CommandOf<Type>;
-        this.commands.push({ sequence: ++this.sequence, command });
-        return command;
     }
 
     // Looking things up

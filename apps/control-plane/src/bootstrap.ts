@@ -13,7 +13,7 @@ export type BootstrapOptions = {
   autoKjStateFile?: string;
   /** LAN address for the join QR; defaults to the first private one found. */
   lanAddress?: string;
-  /** Called whenever the player polls for commands. */
+  /** Called whenever the player asks what to do. */
   onProviderPoll?: () => void;
 };
 

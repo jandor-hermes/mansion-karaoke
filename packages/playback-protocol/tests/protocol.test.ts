@@ -1,74 +1,55 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-    playbackCommandSchema,
+    desiredPlayerStateSchema,
     playbackEventSchema,
-    type PlaybackCommand,
+    playSchema,
+    type DesiredPlayerState,
     type PlaybackEvent,
 } from '../src';
 
 const videoId = 'dQw4w9WgXcQ';
+const play = { commandId: 'cmd-1', roomId: 'room-1', itemId: 'item-1', videoId };
 
-describe('playback command protocol', () => {
-    it('accepts a play command with its playback identity and timing', () => {
-        const command: PlaybackCommand = {
-            type: 'play',
-            commandId: 'cmd-1',
-            roomId: 'room-1',
-            itemId: 'item-1',
-            videoId,
-            position: 12.5,
-            issuedAt: 1710000000000,
-            pitchSemitones: 0,
-        };
+describe('desired player state', () => {
+    const state: DesiredPlayerState = {
+        instanceId: 'instance-1',
+        play: { ...play, position: 12.5, pitchSemitones: 0 },
+        paused: false,
+        pauseRequests: 0,
+        fullscreenRequests: 2,
+        volume: .75,
+        overlay: { current: { title: 'Song', requestedBy: 'Ann' }, next: null, playing: true },
+    };
 
-        expect(playbackCommandSchema.parse(command)).toEqual(command);
+    it('accepts a playing and an idle player', () => {
+        expect(desiredPlayerStateSchema.parse(state)).toEqual(state);
+        expect(desiredPlayerStateSchema.safeParse({ ...state, play: null }).success).toBe(true);
     });
 
-    it('accepts control commands and rejects malformed command identity', () => {
-        expect(playbackCommandSchema.safeParse({ type: 'pause', commandId: 'cmd-2', roomId: 'room-1', issuedAt: 1710000000000 }).success).toBe(true);
-        expect(playbackCommandSchema.safeParse({ type: 'setVolume', commandId: 'cmd-3', roomId: 'room-1', volume: 0.75, issuedAt: 1710000000000 }).success).toBe(true);
-        expect(playbackCommandSchema.safeParse({ type: 'skip', commandId: '', roomId: 'room-1', issuedAt: 1710000000000 }).success).toBe(false);
+    it('rejects malformed states', () => {
+        for (const bad of [{ volume: 1.1 }, { volume: -.1 }, { instanceId: '' }, { play: undefined }, { play: { ...state.play, commandId: '' } }, { paused: 'no' }, { fullscreenRequests: -1 }, { overlay: null }]) {
+            expect(desiredPlayerStateSchema.safeParse({ ...state, ...bad }).success, JSON.stringify(bad)).toBe(false);
+        }
     });
 
-    it('rejects invalid volume and negative position', () => {
-        const base = { commandId: 'cmd-1', roomId: 'room-1', issuedAt: 1710000000000 };
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'setVolume', volume: 1.1 }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'play', itemId: 'item-1', videoId, position: -1 }).success).toBe(false);
+    it('rejects a negative position', () => {
+        expect(playSchema.safeParse({ ...play, position: -1 }).success).toBe(false);
     });
 });
 
 describe('pitch protocol', () => {
-    const base = { commandId: 'cmd-1', roomId: 'room-1', issuedAt: 1710000000000 };
-
     it('defaults play pitchSemitones to zero and accepts every integer in range', () => {
-        const play = { ...base, type: 'play', itemId: 'item-1', videoId };
-        expect(playbackCommandSchema.parse(play).pitchSemitones).toBe(0);
-        for (let semitones = -6; semitones <= 6; semitones += 1) {
-            expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: semitones }).success).toBe(true);
+        expect(playSchema.parse({ ...play, position: 0 }).pitchSemitones).toBe(0);
+        for (let pitchSemitones = -6; pitchSemitones <= 6; pitchSemitones += 1) {
+            expect(playSchema.safeParse({ ...play, position: 0, pitchSemitones }).success).toBe(true);
         }
     });
 
     it('rejects out-of-range, fractional, and nonnumeric play pitchSemitones', () => {
-        const play = { ...base, type: 'play', itemId: 'item-1', videoId };
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: -7 }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: 7 }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: 0.5 }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: '2' }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: null }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...play, pitchSemitones: Number.NaN }).success).toBe(false);
-    });
-
-    it('accepts a setPitch command tied to the active play command identity', () => {
-        const command = { ...base, type: 'setPitch', pitchSemitones: -2, playCommandId: 'play-cmd-1', itemId: 'item-1' };
-        expect(playbackCommandSchema.parse(command)).toEqual(command);
-    });
-
-    it('rejects malformed setPitch commands', () => {
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 3, playCommandId: '', itemId: 'item-1' }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 3, playCommandId: 'play-cmd-1' }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', playCommandId: 'play-cmd-1', itemId: 'item-1' }).success).toBe(false);
-        expect(playbackCommandSchema.safeParse({ ...base, type: 'setPitch', pitchSemitones: 8, playCommandId: 'play-cmd-1', itemId: 'item-1' }).success).toBe(false);
+        for (const pitchSemitones of [-7, 7, 0.5, '2', null, Number.NaN]) {
+            expect(playSchema.safeParse({ ...play, position: 0, pitchSemitones }).success, String(pitchSemitones)).toBe(false);
+        }
     });
 
     it('drops the pitch status an older extension attaches to events', () => {

@@ -150,7 +150,7 @@ describe('controller host options', () => {
         const headers = { Authorization: 'Bearer t' };
         expect(new URL((await (await fetch(`${plane.url}/join-info`, { headers })).json()).joinUrl).hostname).toBe('192.168.9.9');
         expect(onProviderPoll).not.toHaveBeenCalled();
-        await fetch(`${plane.url}/command?after=0`, { headers });
+        await fetch(`${plane.url}/player`, { headers });
         expect(onProviderPoll).toHaveBeenCalledOnce();
         await plane.close();
     });

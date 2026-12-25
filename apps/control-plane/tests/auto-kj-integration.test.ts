@@ -33,7 +33,8 @@ const song = (name: string, requestedBy: string) => ({
 /** Plays the current item to completion via the extension event path. */
 async function endCurrent(plane: ControlPlane) {
     const status = await json(await request(plane, '/status'));
-    const commandId = status.activeCommand?.commandId;
+    const { play } = await json(await request(plane, '/player'));
+    const commandId = play?.commandId;
     expect(commandId).toBeTruthy();
     await request(plane, '/events', {
         method: 'POST',
@@ -197,8 +198,8 @@ describe('upcoming songs', () => {
         const waits = async () => (await upcoming(plane)).map((entry: any) => entry.startsInSeconds);
         expect(await waits()).toEqual([180, 3780, 4020]);
 
-        const { activeCommand } = await json(await request(plane, '/status'));
-        const event = (type: string, sequence: number, position: number) => request(plane, '/events', { method: 'POST', body: JSON.stringify({ ...activeCommand, type, sequence, position, timestamp: 1 }) });
+        const { play } = await json(await request(plane, '/player'));
+        const event = (type: string, sequence: number, position: number) => request(plane, '/events', { method: 'POST', body: JSON.stringify({ ...play, type, sequence, position, timestamp: 1 }) });
         await event('playing', 1, 10);
         now.value += 50_000;
         expect((await waits())[0]).toBe(120);

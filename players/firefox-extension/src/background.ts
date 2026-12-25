@@ -1,9 +1,9 @@
 /* global browser */
-import { CommandRouter, createControllerClient, createInitialPlayerState, type BrowserWindows, type PlayerState } from './index';
+import { PlayerTab, createControllerClient, createInitialPlayerState, type BrowserWindows, type PlayerState } from './index';
 import { enrichContentEvent, type ContentEvent } from './events';
 import { CONFIG_KEYS, parseStoredConfig, type ExtensionConfig, type OverlaySettings } from './config';
 import { singerLabel, type OverlayInfo } from './singer-overlay';
-import type { PlaybackEvent } from '../../../packages/playback-protocol/src';
+import type { DesiredPlayerState, Play, PlaybackEvent } from '../../../packages/playback-protocol/src';
 
 export async function startBackground(browserApi: typeof browser, options?: ExtensionConfig) {
     const state: PlayerState = createInitialPlayerState();
@@ -11,12 +11,15 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
     const stored = await browserApi.storage.local.get([...CONFIG_KEYS, 'playerTabId']) as Record<string, unknown>;
     const log = (...args: unknown[]) => console.info('[karaoke-player]', ...args);
     let activeConfig = options ?? parseStoredConfig(stored);
-    let router = new CommandRouter(browserApi.tabs, (id, message) => browserApi.tabs.sendMessage(id, message), windows,
+    const createPlayer = () => new PlayerTab(state, browserApi.tabs, (id, message) => browserApi.tabs.sendMessage(id, message), windows,
         8000, activeConfig.experiments.hostControlsFullscreen);
+    let player = createPlayer();
     let overlaySettings: OverlaySettings = activeConfig.overlay;
     let client = activeConfig.token ? createControllerClient(activeConfig) : null;
-    let commandCursor = 0, instanceId = '', eventSequence = Date.now();
-    let needsReconcile = true;
+    let eventSequence = Date.now();
+    /** Last state handed to the player tab; null when the tab's own state is unknown. */
+    let applied: DesiredPlayerState | null = null;
+    let tabLost = false;
     let timer: ReturnType<typeof setInterval> | null = null;
     let pollInFlight: Promise<void> | null = null;
     let surfaceReady: Promise<void> = Promise.resolve();
@@ -53,20 +56,14 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
     };
     /** Last overlay info sent to the player tab, to avoid redundant messages. */
     let lastOverlayKey = '';
-    const pushOverlay = async (info: OverlayInfo) => {
+    const pushOverlay = async (overlay: DesiredPlayerState['overlay']) => {
+        const info: OverlayInfo = { ...overlay, remainingSeconds: null };
         const key = JSON.stringify([info, overlaySettings]);
         if (key === lastOverlayKey || state.tabId === null) return;
         lastOverlayKey = key;
         try { await browserApi.tabs.sendMessage(state.tabId, { type: 'updateSingerOverlay', info, settings: overlaySettings }); }
         catch { lastOverlayKey = ''; /* tab reloading; retry on next poll */ }
     };
-    /** Derive overlay labels from a controller status snapshot. */
-    const overlayInfoFromStatus = (snapshot: { current?: { title?: string; requestedBy?: string } | null; queue?: Array<{ title?: string; requestedBy?: string }>; playbackState?: string }): OverlayInfo => ({
-        current: snapshot.current ?? null,
-        next: snapshot.queue?.[0] ?? null,
-        playing: snapshot.playbackState === 'playing' || snapshot.playbackState === 'loading',
-        remainingSeconds: null,
-    });
     const publish = async (event: PlaybackEvent) => {
         const target = client;
         if (!target) return;
@@ -78,62 +75,57 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         try { await target.publish(event); pending.delete(key); }
         catch (error) { console.error('[karaoke-player] event delivery pending', error); }
     };
-    const apply = async (command: unknown) => {
-        try { await router.route(command, state); }
+    /** Every change is tried once; a failure is reported and later changes still go through. */
+    const attempt = async (action: Promise<void>) => {
+        try { await action; }
         catch (error) {
             console.error('[karaoke-player] command failed; later controls remain available', error);
             const event = enrichContentEvent({ ...state, type: 'error', code: 'COMMAND_FAILED', message: 'Playback command failed. Check Firefox autoplay, then Resume or Skip.' }, state, eventSequence, Date.now());
             if (event) { eventSequence = event.sequence; await publish(event); }
         }
     };
-    const reconcile = async () => {
-        if (!client) return;
-        log('poll', { reason: 'reconcile', after: commandCursor });
-        const snapshot = await client.status();
-        if (instanceId && instanceId !== snapshot.instanceId) pending.clear();
-        instanceId = snapshot.instanceId;
-        state.volume = snapshot.volume; state.desiredPaused = snapshot.desiredPaused;
-        if (snapshot.activeCommand) {
-            let observed: any = null;
-            if (state.tabId !== null) {
-                try { observed = await browserApi.tabs.sendMessage(state.tabId, { type: 'inspectPlayback' }); } catch { /* extension reload needs a fresh document */ }
-            }
-            const command = snapshot.activeCommand;
-            if (observed?.commandId === command.commandId && observed?.videoId === command.videoId && observed?.roomId === command.roomId && observed?.itemId === command.itemId) {
-                Object.assign(state, { commandId: command.commandId, roomId: command.roomId, itemId: command.itemId, videoId: command.videoId, pitchSemitones: command.pitchSemitones });
-                await browserApi.tabs.sendMessage(state.tabId!, { type: 'setVolume', volume: snapshot.volume });
-                await browserApi.tabs.sendMessage(state.tabId!, { type: snapshot.desiredPaused ? 'pause' : 'resume' });
-                // Idempotent pitch convergence: the authoritative play snapshot's
-                // pitch (possibly superseded by a later setPitch write into
-                // activeCommand) is pushed without navigating or reloading.
-                await browserApi.tabs.sendMessage(state.tabId!, { type: 'pitchSet', itemId: command.itemId, playCommandId: command.commandId, pitchSemitones: command.pitchSemitones });
-                const event = enrichContentEvent(observed, state, eventSequence, Date.now());
-                if (event) { eventSequence = event.sequence; await publish(event); }
-            } else await apply(command);
+    /** After an extension reload the tab may already be playing the right song: take it over without a reload. */
+    const takeOver = async (play: Play, desired: DesiredPlayerState): Promise<boolean> => {
+        if (state.tabId === null) return false;
+        let observed: ContentEvent | null = null;
+        try { observed = await browserApi.tabs.sendMessage(state.tabId, { type: 'inspectPlayback' }) as ContentEvent | null; } catch { /* extension reload needs a fresh document */ }
+        if (observed?.commandId !== play.commandId || observed.videoId !== play.videoId || observed.roomId !== play.roomId || observed.itemId !== play.itemId) return false;
+        player.adopt(play);
+        await player.setVolume(desired.volume);
+        await player.setPaused(desired.paused);
+        await player.setPitch(play);
+        const event = enrichContentEvent(observed, state, eventSequence, Date.now());
+        if (event) { eventSequence = event.sequence; await publish(event); }
+        return true;
+    };
+    const converge = async (desired: DesiredPlayerState) => {
+        tabLost = false;
+        const previous = applied?.instanceId === desired.instanceId ? applied : null;
+        const { play } = desired;
+        if (applied && !previous) pending.clear();
+        if (!play) {
+            Object.assign(state, { volume: desired.volume, desiredPaused: desired.paused });
+            if (!previous || state.commandId) await attempt(player.stop());
+        } else if (!previous || play.commandId !== state.commandId) {
+            log('load', { commandId: play.commandId, takeOver: !previous });
+            Object.assign(state, { volume: desired.volume, desiredPaused: desired.paused });
+            if (previous || !await takeOver(play, desired)) await attempt(player.play(play));
         } else {
-            await apply({ type: 'skip', commandId: 'reconcile-idle', roomId: 'local', issuedAt: Date.now() });
+            if (desired.pauseRequests !== previous.pauseRequests) await attempt(player.setPaused(desired.paused));
+            if (desired.volume !== previous.volume) await attempt(player.setVolume(desired.volume));
+            if (play.pitchSemitones !== previous.play?.pitchSemitones) await attempt(player.setPitch(play));
         }
-        commandCursor = snapshot.sequence; needsReconcile = false;
+        if (previous && desired.fullscreenRequests !== previous.fullscreenRequests) await attempt(player.fullscreen());
+        applied = tabLost ? null : desired;
     };
     const runPoll = async () => {
         if (!client) return;
         try {
             await surfaceReady;
             for (const event of [...pending.values()]) await publish(event);
-            if (needsReconcile) await reconcile();
-            const result = await client.poll(commandCursor);
-            if (result.instanceId !== instanceId) await reconcile();
-            else if (result.command) {
-                log('poll', { reason: 'command', sequence: result.sequence, type: result.command.type });
-                if (result.command.type === 'play') state.desiredPaused = false;
-                await apply(result.command);
-                commandCursor = result.sequence;
-            } else commandCursor = Math.max(commandCursor, result.sequence);
-            if (client) {
-                try { await pushOverlay(overlayInfoFromStatus(await client.status())); }
-                catch (error) { console.error('[karaoke-player] overlay status fetch failed', error); }
-            }
-            await browserApi.storage.local.set({ commandCursor, controllerInstanceId: instanceId });
+            const desired = await client.desiredState();
+            await converge(desired);
+            await pushOverlay(desired.overlay);
         } catch (error) { console.error('[karaoke-player] controller poll failed', error); }
     };
     const poll = () => {
@@ -148,9 +140,8 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         stop();
         activeConfig = config;
         client = config.token ? createControllerClient(config) : null;
-        router = new CommandRouter(browserApi.tabs, (id, message) => browserApi.tabs.sendMessage(id, message), windows,
-            8000, config.experiments.hostControlsFullscreen);
-        if (changed) { commandCursor = 0; needsReconcile = true; pending.clear(); instanceId = ''; lastOverlayKey = ''; }
+        player = createPlayer();
+        applied = null; pending.clear(); lastOverlayKey = '';
         overlaySettings = config.overlay;
         surfaceReady = (pollInFlight ?? Promise.resolve()).then(() => ensurePlayerSurface());
         if (client) { timer = setInterval(() => void poll(), 750); void poll(); }
@@ -179,9 +170,7 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         if (message.type === 'updateOverlayNow') {
             // Content script asks for an immediate overlay refresh (e.g. near-end visibility).
             lastOverlayKey = '';
-            if (state.tabId !== null && sender?.tab?.id === state.tabId) {
-                try { const snapshot = await client.status(); await pushOverlay(overlayInfoFromStatus(snapshot)); } catch { /* next poll recovers */ }
-            }
+            if (applied) await pushOverlay(applied.overlay);
         }
     });
     browserApi.storage.onChanged?.addListener((changes: Record<string, { newValue?: unknown }>) => {
@@ -190,10 +179,9 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             if (config.baseUrl !== activeConfig.baseUrl || config.token !== activeConfig.token) configure(config);
             else {
                 if (JSON.stringify(config.experiments) !== JSON.stringify(activeConfig.experiments)) {
-                    // Re-create the router so the presentation behavior follows the toggle live.
+                    // Re-create the player so the presentation behavior follows the toggle live.
                     activeConfig = config;
-                    router = new CommandRouter(browserApi.tabs, (id, message) => browserApi.tabs.sendMessage(id, message), windows,
-                        8000, config.experiments.hostControlsFullscreen);
+                    player = createPlayer();
                     log('experiment toggled', { hostControlsFullscreen: config.experiments.hostControlsFullscreen });
                 }
                 if (JSON.stringify(config.overlay) !== JSON.stringify(overlaySettings)) {
@@ -203,7 +191,7 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             }
         });
     });
-    browserApi.tabs.onRemoved.addListener(id => { if (id === state.tabId) { state.tabId = null; needsReconcile = true; surfaceReady = ensurePlayerSurface(); } });
+    browserApi.tabs.onRemoved.addListener(id => { if (id === state.tabId) { state.tabId = null; applied = null; tabLost = true; surfaceReady = ensurePlayerSurface(); } });
     if (client) { surfaceReady = ensurePlayerSurface(); timer = setInterval(() => void poll(), 750); void poll(); }
     return { state, poll, stop, configure };
 }

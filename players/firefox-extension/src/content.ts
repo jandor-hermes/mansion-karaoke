@@ -5,7 +5,7 @@ import { parseLoadVideoCommand, requestPageLoad } from './load-video';
 import { installJoinQr } from './join-qr';
 import { hideSingerOverlay, installSingerOverlay, showSingerOverlay, singerLabel, updateSingerOverlay, type OverlayInfo } from './singer-overlay';
 import type { OverlaySettings } from './config';
-import { playbackCommandSchema } from '../../../packages/playback-protocol/src';
+import { playSchema } from '../../../packages/playback-protocol/src';
 import type { PlaybackIdentity } from './index';
 import { clampSemitones } from './pitch/pitch-messages';
 import { normalizedVolume, requestTrackLoudness } from './loudness';
@@ -22,8 +22,8 @@ export function classifyYouTubeError(documentLike: { body?: { innerText?: string
 function sessionFrom(raw: unknown): Session | null {
     if (!raw || typeof raw !== 'object') return null;
     const value = raw as Record<string, unknown>;
-    const parsed = playbackCommandSchema.safeParse({ ...value, type: 'play', issuedAt: 0 });
-    if (!parsed.success || parsed.data.type !== 'play') return null;
+    const parsed = playSchema.safeParse(value);
+    if (!parsed.success) return null;
     const { commandId, roomId, itemId, videoId, position } = parsed.data;
     return { commandId, roomId, itemId, videoId, position, pitchSemitones: typeof value.pitchSemitones === 'number' && Number.isInteger(value.pitchSemitones) ? value.pitchSemitones : 0, presentation: value.presentation === true, paused: value.paused === true,
         volume: typeof value.volume === 'number' && value.volume >= 0 && value.volume <= 1 ? value.volume : .75 };

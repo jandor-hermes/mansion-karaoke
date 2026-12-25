@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { startBackground } from '../src/background';
+import { desired } from './desired';
 
 const stored = {
     baseUrl: 'http://127.0.0.1:3010', token: 'token',
@@ -19,10 +20,8 @@ describe('saved settings', () => {
             storage: { local: { get, set: vi.fn() }, onChanged: { addListener: vi.fn() } },
             windows: { update: vi.fn() },
         };
-        const play = { type: 'play', commandId: 'c', roomId: 'r', issuedAt: 1, itemId: 'i', videoId: 'dQw4w9WgXcQ' };
-        vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(url.endsWith('/status')
-            ? { instanceId: 'a', sequence: 1, activeCommand: play, playback: { volume: .75 } }
-            : { instanceId: 'a', sequence: 1, command: null }))));
+        const play = { commandId: 'c', roomId: 'r', itemId: 'i', videoId: 'dQw4w9WgXcQ', position: 0, pitchSemitones: 0 };
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(desired({ play })))));
         const background = await startBackground(browser as never);
         await background.poll();
         background.stop();
