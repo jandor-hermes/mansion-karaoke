@@ -9,6 +9,8 @@ import { homedir } from 'node:os';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 
+/** The player polls about every second; silence this long means it is gone. */
+const PLAYER_SILENCE_MS = 10_000;
 /** How long a song that cannot play stays up before the next one starts. */
 const FAILED_SONG_DELAY_MS = 5_000;
 /** Stop skipping after this many failures in a row: the cause is then the
@@ -216,6 +218,8 @@ export function createControlPlane(options: Options): ControlPlane {
     };
     const singerOfCurrent = () => (current ? normalizeSinger(current.requestedBy) : null);
     const skip = (reason: CompletionReason = 'skipped') => { if (current) { issue(commandFor('skip')); remember(current, reason); const previousSinger = singerOfCurrent(); current = null; playback.state = 'idle'; playback.error = null; startNext(previousSinger); } };
+    // Decided here because phone clocks can be far off from this one.
+    const playerConnected = () => playback.lastSeen !== null && now() - playback.lastSeen <= PLAYER_SILENCE_MS;
     const skippingFailedSong = () => failedSong !== null && playback.state === 'error' && failedSong.commandId === activeCommand?.commandId;
     /** The player polls constantly, so checking on each request needs no timer. */
     const advancePastFailedSong = () => {
@@ -263,7 +267,7 @@ export function createControlPlane(options: Options): ControlPlane {
         advancePastFailedSong();
         try {
             if (request.method === 'GET' && urlObject.pathname === '/join-info') return send(response, 200, { joinUrl: joinUrl() });
-            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), history, sequence, playback: { ...playback, skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
+            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), history, sequence, playback: { ...playback, connected: playerConnected(), skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
             if (request.method === 'POST' && urlObject.pathname === '/search') {
                 const value = await body(request) as { query?: unknown; continuation?: unknown };
                 if (typeof value.query !== 'string' || value.query.trim().length === 0) return send(response, 400, { error: 'query required' });

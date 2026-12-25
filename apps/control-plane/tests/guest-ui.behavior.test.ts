@@ -137,7 +137,7 @@ describe('guest UI resilience', () => {
             fetch: async () => {
                 attempts++;
                 if (attempts === 1) throw new TypeError('network down');
-                return response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+                return response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
             },
         });
 
@@ -157,12 +157,11 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('control-status')!.textContent).toMatch(/connected/i);
     });
 
-    it('expires unchanged playback snapshots after ten seconds and recovers on a new heartbeat', async () => {
-        let now = 1_000_000;
+    it('takes the player connection from the controller, whatever the phone clock says', async () => {
         const realNow = Date.now;
-        Date.now = () => now;
+        Date.now = () => realNow() + 3_600_000;
         try {
-            const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: now, volume: .75 } };
+            const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: realNow(), connected: true, volume: .75 } };
             const page = boot({
                 stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
                 fetch: async () => response(200, status),
@@ -170,15 +169,13 @@ describe('guest UI resilience', () => {
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
 
-            page.timers[0]!();
-            await settle();
-            now += 10001;
+            status.playback.connected = false;
             page.timers[0]!();
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Playback state unavailable');
             expect(page.nodes.get('control-status')!.textContent).toMatch(/disconnected/i);
 
-            status.playback.lastSeen = now;
+            status.playback.connected = true;
             page.timers[0]!();
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
@@ -188,7 +185,7 @@ describe('guest UI resilience', () => {
     });
 
     it('distinguishes extension connection from loading playback and gives Skip guidance for player errors', async () => {
-        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'loading', error: null as string | null, lastSeen: Date.now(), volume: .75 } };
+        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'loading', error: null as string | null, connected: true, volume: .75 } };
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async () => response(200, status),
@@ -404,7 +401,7 @@ describe('guest UI resilience', () => {
     });
 
     it('uses the shared observed playback state for every phone and restores controls after a failed command', async () => {
-        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'paused', error: null, lastSeen: Date.now(), volume: .5 } };
+        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'paused', error: null, connected: true, volume: .5 } };
         const resumeRequest = deferred<any>();
         const requests: string[] = [];
         const makePhone = () => boot({
@@ -441,7 +438,7 @@ describe('guest UI resilience', () => {
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async (path, init) => {
-                if (path === '/status') return response(200, { current: { itemId: 'displayed-item', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+                if (path === '/status') return response(200, { current: { itemId: 'displayed-item', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
                 if (path === '/control/skip') { skipBody = JSON.parse(String(init?.body)); return response(409); }
                 throw new Error(`unexpected ${path}`);
             },
@@ -463,7 +460,7 @@ describe('guest pitch controls', () => {
         current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: 0 },
         queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
         history: [],
-        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        playback: { state: 'playing', error: null, connected: true, volume: .75 },
         ...overrides,
     });
 
@@ -541,7 +538,7 @@ describe('guest pitch controls', () => {
     });
 
     it('shows why the Key group is unavailable while the player is disconnected', async () => {
-        const page = bootPitch(async () => response(200, liveStatus({ playback: { state: 'playing', error: null, lastSeen: 0, volume: .75 } })));
+        const page = bootPitch(async () => response(200, liveStatus({ playback: { state: 'playing', error: null, connected: false, volume: .75 } })));
         await settle();
 
         expect(page.nodes.get('pitch-up')!.disabled).toBe(true);
@@ -703,7 +700,7 @@ describe('guest direct-apply interrupt with undo', () => {
         current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim', pitchSemitones: -3 },
         queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
         history: [],
-        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        playback: { state: 'playing', error: null, connected: true, volume: .75 },
         ...overrides,
     });
 
@@ -900,7 +897,7 @@ describe('guest profile flow', () => {
 });
 
 describe('guest status worker wiring', () => {
-    const liveStatus = () => ({ current: { itemId: 'now', videoId: 'song', title: 'Current Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+    const liveStatus = () => ({ current: { itemId: 'now', videoId: 'song', title: 'Current Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
 
     function bootWithWorker(fetch: (path: string, init?: any) => Promise<any>) {
         const workers: FakeWorker[] = [];

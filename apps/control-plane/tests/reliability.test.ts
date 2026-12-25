@@ -25,7 +25,7 @@ it('exposes authoritative generation, observed state and conditional skip', asyn
  const req = await setup();
  const initial = await (await req('/status')).json();
  expect(initial.instanceId).toEqual(expect.any(String));
- expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75, skipping: false });
+ expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75, connected: false, skipping: false });
  await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
  await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
  const poll = await (await req('/command?after=0')).json();
@@ -164,4 +164,15 @@ it('stops skipping after three failures in a row and resumes once a song plays',
  await req('/control/skip', { expectedItemId: 'e' });
  await failingSong(req, 'UNPLAYABLE');
  expect((await (await req('/status')).json()).playback.skipping).toBe(true);
+});
+it('reports the player as connected until it has been silent for ten seconds', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ const connected = async () => (await (await req('/status')).json()).playback.connected;
+ expect(await connected()).toBe(false);
+ await req('/command?after=0');
+ now.value += 10_000;
+ expect(await connected()).toBe(true);
+ now.value += 1;
+ expect(await connected()).toBe(false);
 });
