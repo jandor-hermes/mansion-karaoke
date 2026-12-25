@@ -13,7 +13,7 @@ type Setup = {
 
 const identity = { commandId: 'play-1', roomId: 'r', itemId: 'one', videoId: 'dQw4w9WgXcQ', position: 0, presentation: true };
 afterEach(() => vi.unstubAllGlobals());
-function setup(overrides: { readyState?: number; play?: ReturnType<typeof vi.fn> } = {}): Setup {
+function setup(overrides: { readyState?: number; play?: ReturnType<typeof vi.fn>; pitchSemitones?: number } = {}): Setup {
  const element = Object.assign(new EventTarget(), { dataset: {}, currentTime: 1, readyState: overrides.readyState ?? 1, ended: false, paused: false, volume: .75, error: null, duration: 100,
   play: overrides.play ?? vi.fn(async () => {}), pause: vi.fn(), getBoundingClientRect: () => ({ width: 1920, height: 1080, top: 0, left: 0 }) });
  let ad = false;
@@ -24,7 +24,7 @@ function setup(overrides: { readyState?: number; play?: ReturnType<typeof vi.fn>
   querySelector: vi.fn((selector: string) => selector === 'video' || selector === 'video.html5-main-video' ? element : selector.includes('.ad-showing') && ad ? {} : null),
   documentElement: { appendChild: vi.fn(), classList: classes }, createElement: () => { const node = Object.assign(new EventTarget(), { dataset: {} as Record<string,string>, remove: vi.fn(), id: '', textContent: '' }); createdNodes.push(node); return node; } };
  const listener = vi.fn();
- vi.stubGlobal('document', document); vi.stubGlobal('history', { state: null, replaceState: vi.fn() }); vi.stubGlobal('location', { href: 'https://www.youtube.com/watch?v='+identity.videoId, hash: '#karaoke='+encodeURIComponent(JSON.stringify(identity)) });
+ vi.stubGlobal('document', document); vi.stubGlobal('history', { state: null, replaceState: vi.fn() }); vi.stubGlobal('location', { href: 'https://www.youtube.com/watch?v='+identity.videoId, hash: '#karaoke='+encodeURIComponent(JSON.stringify({ ...identity, pitchSemitones: overrides.pitchSemitones ?? 0 })) });
  let mutationCallback: () => void = () => undefined;
  vi.stubGlobal('MutationObserver', class { constructor(callback: () => void) { mutationCallback = callback; } observe() {} });
  vi.stubGlobal('browser', { runtime: { sendMessage: vi.fn(async () => ({})), getURL: (p:string)=>p, onMessage:{addListener:listener} } });
@@ -50,6 +50,7 @@ function fakePitchBridge(nodes: Setup['createdNodes']) {
   bridge.dataset.karaokeLoadResponse=JSON.stringify({requestId:req.requestId,result:{ok:true,mode:'player-api',videoId:req.videoId,fullscreenRetained:false}});
   bridge.dispatchEvent(new Event(`karaoke-load-response-${channel}`));
  });
+ nodes.find(n=>(n as { src?: string }).src==='page-bridge.js')!.dispatchEvent(new Event('load'));
  return requests;
 }
 it('applies a server-authorized pitchSet without the debug opt-in', async () => {
@@ -81,4 +82,26 @@ it('retires server pitch on skip and load, same as the debug flow', async () => 
  await message({ type: 'loadVideo', ...identity, commandId: 'play-2', itemId: 'two' });
  await message({ type: 'pitchSet', itemId: 'one', playCommandId: 'play-1', pitchSemitones: 1 });
  expect(requests.at(-1)?.semitones).toBe(0);
+});
+it('applies the key of a song that was opened as a full page', async () => {
+ const { message, createdNodes } = setup({ pitchSemitones: -3 }); const requests = fakePitchBridge(createdNodes);
+ expect(requests.map(({ semitones }) => semitones)).toEqual([-3]);
+ await message({ type: 'skip' });
+ expect(requests.at(-1)?.semitones).toBe(0);
+});
+it('applies only the latest key when it changes before the page script is ready', async () => {
+ const { message, createdNodes } = setup({ pitchSemitones: -3 });
+ expect(await message({ type: 'pitchSet', itemId: 'one', playCommandId: 'play-1', pitchSemitones: 2 })).toEqual({ ok: true });
+ expect(fakePitchBridge(createdNodes).map(({ semitones }) => semitones)).toEqual([2]);
+});
+it('keeps a changed key in the document bootstrap', async () => {
+ const { message, createdNodes } = setup(); fakePitchBridge(createdNodes);
+ await message({ type: 'pitchSet', itemId: 'one', playCommandId: 'play-1', pitchSemitones: 4 });
+ const url = String((history.replaceState as ReturnType<typeof vi.fn>).mock.calls.at(-1)?.[2]);
+ expect(JSON.parse(decodeURIComponent(url.split('#karaoke=')[1])).pitchSemitones).toBe(4);
+});
+it('refuses a volume when it has no song, so that the next page gets it', async () => {
+ const { message } = setup();
+ await message({ type: 'skip' });
+ await expect(message({ type: 'setVolume', volume: .2 })).rejects.toThrow('No song');
 });
