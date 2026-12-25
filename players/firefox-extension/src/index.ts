@@ -32,8 +32,8 @@ export class PlayerTab {
         } finally { if (timeout !== undefined) clearTimeout(timeout); }
     }
 
-    private async send(message: ContentCommand): Promise<void> {
-        if (this.state.tabId !== null) await this.sendMessage(this.state.tabId, message);
+    private async send(message: ContentCommand): Promise<unknown> {
+        return this.state.tabId === null ? undefined : this.sendMessage(this.state.tabId, message);
     }
 
     private async fullscreenWindow(): Promise<void> {
@@ -99,7 +99,9 @@ export class PlayerTab {
 
     async setPitch({ itemId, commandId, pitchSemitones }: Play): Promise<void> {
         this.state.pitchSemitones = pitchSemitones;
-        await this.send({ type: 'pitchSet', itemId, playCommandId: commandId, pitchSemitones });
+        const answer = await this.send({ type: 'pitchSet', itemId, playCommandId: commandId, pitchSemitones }) as { error?: string } | undefined;
+        // The page being left still answers while the next one loads.
+        if (answer?.error) throw new Error(answer.error);
     }
 
     async fullscreen(): Promise<void> {

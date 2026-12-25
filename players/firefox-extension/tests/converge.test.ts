@@ -86,6 +86,21 @@ it('reports a failed control once and still applies later ones', async () => {
     expect(await poll({ play: null })).toEqual([{ type: 'skip' }]);
 });
 
+it.each([
+    ['nothing answers', () => Promise.reject(new Error('Receiving end does not exist'))],
+    ['the page being left answers', (message: { type: string }) => message.type === 'pitchSet' ? Promise.resolve({ ok: false, error: 'stale' }) : Promise.reject(new Error('No song is loaded'))],
+])('keeps trying a new key and volume while the page loads and %s', async (_case, answer) => {
+    await poll({ play: first });
+    const ready = sendMessage.getMockImplementation()!;
+    sendMessage.mockImplementation((_tab: number, message: { type: string }) => answer(message));
+    await poll({ volume: .3, play: { ...first, pitchSemitones: 2 } });
+    await poll();
+    sendMessage.mockImplementation(ready);
+    expect(await poll()).toEqual([{ type: 'setVolume', volume: .3 }, { type: 'pitchSet', itemId: 'one', playCommandId: 'play-1', pitchSemitones: 2 }]);
+    expect(await poll()).toEqual([]);
+    expect(events).toEqual([]);
+});
+
 it('takes over a tab that already plays the right song after the controller restarts', async () => {
     await poll({ play: first });
     sendMessage.mockResolvedValueOnce({ ...first, type: 'playing', position: 20 });

@@ -75,7 +75,7 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         try { await target.publish(event); pending.delete(key); }
         catch (error) { console.error('[karaoke-player] event delivery pending', error); }
     };
-    /** Every change is tried once; a failure is reported and later changes still go through. */
+    /** Tried once; a failure is reported and later changes still go through. */
     const attempt = async (action: Promise<void>) => {
         try { await action; }
         catch (error) {
@@ -83,6 +83,11 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             const event = enrichContentEvent({ ...state, type: 'error', code: 'COMMAND_FAILED', message: 'Playback command failed. Check Firefox autoplay, then Resume or Skip.' }, state, eventSequence, Date.now());
             if (event) { eventSequence = event.sequence; await publish(event); }
         }
+    };
+    /** For settings, which are safe to repeat. They fail while the page is still loading, so the next poll tries again. */
+    const delivered = async (setting: string, action: Promise<void>): Promise<boolean> => {
+        try { await action; return true; }
+        catch (error) { log(`${setting} not applied yet; trying again`, error); return false; }
     };
     /** After an extension reload the tab may already be playing the right song: take it over without a reload. */
     const takeOver = async (play: Play, desired: DesiredPlayerState): Promise<boolean> => {
@@ -102,6 +107,7 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         tabLost = false;
         const previous = applied?.instanceId === desired.instanceId ? applied : null;
         const { play } = desired;
+        const settled = { ...desired };
         if (applied && !previous) pending.clear();
         if (!play) {
             Object.assign(state, { volume: desired.volume, desiredPaused: desired.paused });
@@ -112,11 +118,11 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             if (previous || !await takeOver(play, desired)) await attempt(player.play(play));
         } else {
             if (desired.pauseRequests !== previous.pauseRequests) await attempt(player.setPaused(desired.paused));
-            if (desired.volume !== previous.volume) await attempt(player.setVolume(desired.volume));
-            if (play.pitchSemitones !== previous.play?.pitchSemitones) await attempt(player.setPitch(play));
+            if (desired.volume !== previous.volume && !await delivered('volume', player.setVolume(desired.volume))) settled.volume = previous.volume;
+            if (play.pitchSemitones !== previous.play?.pitchSemitones && !await delivered('key', player.setPitch(play))) settled.play = previous.play;
         }
         if (previous && desired.fullscreenRequests !== previous.fullscreenRequests) await attempt(player.fullscreen());
-        applied = tabLost ? null : desired;
+        applied = tabLost ? null : settled;
     };
     const runPoll = async () => {
         if (!client) return;
