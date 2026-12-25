@@ -322,6 +322,26 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('results')!.classList.contains('searching')).toBe(false);
     });
 
+    it('clears the search text with the X button and brings back recent searches', async () => {
+        const page = boot({
+            stored: { 'karaoke-recent-searches': JSON.stringify(['sweet caroline']) },
+            fetch: async () => response(200, {}),
+        });
+        await settle();
+        const input = page.nodes.get('karaoke-search')!;
+        const clear = page.nodes.get('search-clear')!;
+        expect(clear.hidden).toBe(true);
+
+        input.value = 'abba';
+        input.dispatch('input');
+        expect(clear.hidden).toBe(false);
+
+        clear.dispatch('click');
+        expect(input.value).toBe('');
+        expect(clear.hidden).toBe(true);
+        expect(page.nodes.get('search-suggestions')!.innerHTML).toContain('sweet caroline');
+    });
+
     it('shows labeled recent-search suggestions when the empty search input is focused', async () => {
         const page = boot({
             stored: {

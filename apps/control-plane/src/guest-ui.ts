@@ -49,6 +49,10 @@ export function guestPage(roomId: string): string {
   @keyframes spin { to { transform:rotate(360deg); } }
   .count { color:var(--muted); font-size:.8rem; }
   .search-wrap { position:sticky; top:calc(6.8rem + env(safe-area-inset-top)); z-index:4; background:var(--bg); padding:.2rem 0 .65rem; }
+  .search-wrap form { position:relative; }
+  .search-wrap input { padding-right:3.25rem; }
+  .search-wrap input::-webkit-search-cancel-button { -webkit-appearance:none; }
+  .search-clear { position:absolute; right:.3rem; top:50%; transform:translateY(-50%); width:44px; height:44px; padding:0; border-radius:50%; background:transparent; color:var(--muted); font-size:1.5rem; line-height:1; }
   .search-suggestions { position:absolute; left:.5rem; right:.5rem; top:3.65rem; display:grid; background:var(--raised); border:1px solid #3f3f3f; border-radius:.75rem; box-shadow:0 12px 30px #000b; overflow:hidden; }
   .search-suggestions:empty { display:none; }
   .suggestion { text-align:left; color:var(--text); background:var(--raised); padding:.75rem 1rem; border-bottom:1px solid #383838; }
@@ -140,7 +144,7 @@ export function guestPage(roomId: string): string {
   <section class="panel active" id="search-panel">
     <div class="section-head"><h2>Find a song</h2><span class="spinner" id="search-spinner" hidden aria-hidden="true"></span><span class="count" id="result-count"></span></div>
     <div class="search-wrap">
-      <form id="search-form"><input id="karaoke-search" type="search" placeholder="Song or artist…" autocomplete="off" aria-label="Search YouTube karaoke"></form>
+      <form id="search-form"><input id="karaoke-search" type="search" placeholder="Song or artist…" autocomplete="off" aria-label="Search YouTube karaoke"><button class="search-clear" id="search-clear" type="button" aria-label="Clear search" hidden>×</button></form>
       <div class="search-suggestions" id="search-suggestions"></div>
     </div>
     <div class="status" id="search-status" aria-live="polite"></div>
@@ -230,9 +234,14 @@ export function guestPage(roomId: string): string {
 
   let suggestTimer;
   const suggestHtml = (values) => values.length?'<div class="suggest-label">Suggestions</div>'+values.map(value=>'<button type="button" class="suggestion" data-value="'+esc(value)+'">'+esc(value)+'</button>').join(''):'';
-  $('karaoke-search').addEventListener('focus',()=>{if($('karaoke-search').value.trim())return;$('search-suggestions').innerHTML=suggestHtml(recent().slice(0,8));});
+  const showRecent = () => { $('search-suggestions').innerHTML=suggestHtml(recent().slice(0,8)); };
+  const syncClear = () => { $('search-clear').hidden=!$('karaoke-search').value; };
+  $('karaoke-search').addEventListener('focus',()=>{if($('karaoke-search').value.trim())return;showRecent();});
+  $('karaoke-search').addEventListener('input',syncClear);
+  $('search-clear').addEventListener('click',()=>{clearTimeout(suggestTimer);suggestSequence++;$('karaoke-search').value='';syncClear();showRecent();$('karaoke-search').focus();});
+  syncClear();
   $('karaoke-search').addEventListener('input',()=>{clearTimeout(suggestTimer);const query=$('karaoke-search').value.trim();const sequence=++suggestSequence;if(!query){$('search-suggestions').textContent='';return;}suggestTimer=setTimeout(async()=>{try{const response=await api('/suggest?q='+encodeURIComponent(query));if(!response.ok)throw new Error();const remote=(await response.json()).suggestions||[];if(sequence!==suggestSequence||$('karaoke-search').value.trim()!==query)return;const seen=new Set();const values=[...recent().filter(value=>value.toLowerCase().startsWith(query.toLowerCase())),...remote].filter(value=>{const key=value.toLowerCase();if(seen.has(key))return false;seen.add(key);return true;}).slice(0,8);$('search-suggestions').innerHTML=suggestHtml(values);}catch{if(sequence===suggestSequence)$('search-suggestions').textContent='';}},250);});
-  $('search-suggestions').addEventListener('click',(event)=>{const button=event.target.closest('.suggestion');if(!button)return;$('karaoke-search').value=button.dataset.value||'';$('search-suggestions').textContent='';$('search-form').requestSubmit();});
+  $('search-suggestions').addEventListener('click',(event)=>{const button=event.target.closest('.suggestion');if(!button)return;$('karaoke-search').value=button.dataset.value||'';syncClear();$('search-suggestions').textContent='';$('search-form').requestSubmit();});
   document.addEventListener('click',(event)=>{if(!event.target.closest('.search-wrap'))$('search-suggestions').textContent='';});
 
   const itemPayload = (item) => ({itemId:(((globalThis.crypto&&typeof globalThis.crypto.randomUUID==='function')&&globalThis.crypto.randomUUID())||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10)),videoId:item.id,title:item.title||item.id,requestedBy:guestName,...(item.channel?{channel:item.channel}:{}),...(item.duration?{duration:item.duration}:{}),...(item.thumbnail?{thumbnail:item.thumbnail}:{})});
