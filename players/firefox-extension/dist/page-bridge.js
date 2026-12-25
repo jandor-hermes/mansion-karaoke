@@ -32,6 +32,29 @@
     });
   }
 
+  // src/playability.ts
+  function unplayableReason(playerResponse, loadedVideoId, videoId) {
+    if (loadedVideoId && loadedVideoId !== videoId) return null;
+    const response = playerResponse;
+    if (response?.videoDetails?.videoId !== void 0 && response.videoDetails.videoId !== videoId) return null;
+    const status = response?.playabilityStatus?.status;
+    if (typeof status !== "string" || status === "OK") return null;
+    const reason = response?.playabilityStatus?.reason;
+    return typeof reason === "string" && reason.trim() ? reason.trim() : "This video cannot be played";
+  }
+  function serveUnplayableReason(node, channel, getPlayer) {
+    node.addEventListener(`karaoke-playability-request-${channel}`, () => {
+      const videoId = node.dataset.karaokePlayabilityRequest ?? "";
+      let reason = null;
+      try {
+        const player = getPlayer();
+        reason = unplayableReason(player.response, player.videoId, videoId);
+      } catch {
+      }
+      node.dataset.karaokePlayabilityResponse = JSON.stringify({ videoId, reason });
+    });
+  }
+
   // src/pitch/pitch-messages.ts
   var SEMITONE_MIN = -6;
   var SEMITONE_MAX = 6;
@@ -730,6 +753,7 @@
       wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms))
     };
     serveTrackLoudness(node, channel, () => player()?.getPlayerResponse?.());
+    serveUnplayableReason(node, channel, () => ({ response: player()?.getPlayerResponse?.(), videoId: adapter.getVideoId() }));
     node.addEventListener(`karaoke-load-request-${channel}`, () => {
       void (async () => {
         try {

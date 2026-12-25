@@ -25,7 +25,7 @@ it('exposes authoritative generation, observed state and conditional skip', asyn
  const req = await setup();
  const initial = await (await req('/status')).json();
  expect(initial.instanceId).toEqual(expect.any(String));
- expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75 });
+ expect(initial.playback).toEqual({ state: 'idle', error: null, lastSeen: null, volume: .75, skipping: false });
  await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
  await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
  const poll = await (await req('/command?after=0')).json();
@@ -103,4 +103,65 @@ it('ignores volume envelope overrides and applies terminal events idempotently',
  const status = await (await req('/status')).json();
  expect(status.history).toHaveLength(1);
  expect(status.playback).toMatchObject({ state: 'ended', volume: .4 });
+});
+
+const failingSong = async (req: Awaited<ReturnType<typeof setup>>, code: string) => {
+ const { activeCommand } = await (await req('/status')).json();
+ expect((await req('/events', { ...activeCommand, type: 'error', code, message: 'This video is unavailable', sequence: 1, timestamp: 1 })).status).toBe(204);
+};
+it('skips a song that cannot play after a short delay', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await req('/queue', { itemId: 'two', videoId: 'M7lc1UVf-VE' });
+ await failingSong(req, 'UNPLAYABLE');
+ now.value += 4_999;
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'one' }, playback: { state: 'error', error: 'This video is unavailable', skipping: true } });
+ now.value += 1;
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'two' }, playback: { state: 'loading', skipping: false }, history: [{ itemId: 'one', reason: 'failed' }] });
+});
+it('keeps a song that recovers before the skip', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await failingSong(req, 'MEDIA_ERROR_2');
+ const { activeCommand } = await (await req('/status')).json();
+ await req('/events', { ...activeCommand, type: 'playing', sequence: 2, timestamp: 2 });
+ now.value += 60_000;
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'one' }, playback: { state: 'playing' } });
+});
+it('leaves the queue alone when the player itself is the problem', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await failingSong(req, 'AUTOPLAY');
+ now.value += 60_000;
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'one' }, playback: { state: 'error', skipping: false } });
+});
+it('still skips an unavailable song when an autoplay error follows', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ await req('/queue', { itemId: 'one', videoId: 'dQw4w9WgXcQ' });
+ await failingSong(req, 'UNPLAYABLE');
+ const { activeCommand } = await (await req('/status')).json();
+ await req('/events', { ...activeCommand, type: 'error', code: 'AUTOPLAY', message: 'Blocked', sequence: 2, timestamp: 2 });
+ now.value += 5_000;
+ expect((await (await req('/status')).json()).current).toBeNull();
+});
+it('stops skipping after three failures in a row and resumes once a song plays', async () => {
+ const now = { value: 1000 };
+ const req = await setup({ now: () => now.value });
+ for (const itemId of ['a', 'b', 'c', 'd', 'e', 'f']) await req('/queue', { itemId, videoId: 'dQw4w9WgXcQ' });
+ for (const next of ['b', 'c', 'd']) {
+  await failingSong(req, 'UNPLAYABLE'); now.value += 5_000;
+  expect((await (await req('/status')).json()).current.itemId).toBe(next);
+ }
+ await failingSong(req, 'UNPLAYABLE'); now.value += 60_000;
+ expect(await (await req('/status')).json()).toMatchObject({ current: { itemId: 'd' }, playback: { skipping: false } });
+ await req('/control/skip', { expectedItemId: 'd' });
+ const { activeCommand } = await (await req('/status')).json();
+ await req('/events', { ...activeCommand, type: 'playing', sequence: 1, timestamp: 1 });
+ await req('/control/skip', { expectedItemId: 'e' });
+ await failingSong(req, 'UNPLAYABLE');
+ expect((await (await req('/status')).json()).playback.skipping).toBe(true);
 });

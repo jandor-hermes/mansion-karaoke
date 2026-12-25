@@ -9,6 +9,16 @@ import { homedir } from 'node:os';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, dirname } from 'node:path';
 
+/** How long a song that cannot play stays up before the next one starts. */
+const FAILED_SONG_DELAY_MS = 5_000;
+/** Stop skipping after this many failures in a row: the cause is then the
+ * connection or YouTube, and skipping on would burn through the whole queue. */
+const MAX_FAILED_SONGS_IN_A_ROW = 3;
+/** Errors about the player itself, which the next song would hit as well. */
+const PLAYER_ERROR_CODES = new Set(['AUTOPLAY', 'COMMAND_FAILED']);
+
+type CompletionReason = 'ended' | 'skipped' | 'replaced' | 'failed';
+
 export type ControlPlane = { url: string; bind: string; listen(port: number): Promise<void>; close(): Promise<void> };
 export type QueueItem = {
     itemId: string;
@@ -107,13 +117,15 @@ export function createControlPlane(options: Options): ControlPlane {
     const search = options.search ?? createUnavailableSearchAdapter();
     const suggest = options.suggest;
     const queue: QueueItem[] = [];
-    const history: Array<QueueItem & { completedAt: number; reason: 'ended' | 'skipped' | 'replaced' }> = [];
+    const history: Array<QueueItem & { completedAt: number; reason: CompletionReason }> = [];
     const commands: Array<{ sequence: number; command: PlaybackCommand }> = [];
     let current: QueueItem | null = null;
     let sequence = 0;
     const instanceId = randomUUID();
     let activeCommand: Extract<PlaybackCommand, { type: 'play' }> | null = null;
     let loadingDeadline: { commandId: string; at: number } | null = null;
+    let failedSong: { commandId: string; skipAt: number } | null = null;
+    let failedSongsInARow = 0;
     const playback: { state: 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'; error: string | null; lastSeen: number | null; volume: number } = { state: 'idle', error: null, lastSeen: null, volume: .75 };
     let desiredPaused = false;
     let lastEventSequence = 0;
@@ -198,12 +210,20 @@ export function createControlPlane(options: Options): ControlPlane {
         else activeCommand = null;
     };
     const hasItemId = (itemId: string) => current?.itemId === itemId || queue.some((item) => item.itemId === itemId);
-    const remember = (item: QueueItem, reason: 'ended' | 'skipped' | 'replaced', completedAt = Date.now()) => {
+    const remember = (item: QueueItem, reason: CompletionReason, completedAt = Date.now()) => {
         history.unshift({ ...item, completedAt, reason });
         if (history.length > 100) history.length = 100;
     };
     const singerOfCurrent = () => (current ? normalizeSinger(current.requestedBy) : null);
-    const skip = () => { if (current) { issue(commandFor('skip')); remember(current, 'skipped'); const previousSinger = singerOfCurrent(); current = null; playback.state = 'idle'; playback.error = null; startNext(previousSinger); } };
+    const skip = (reason: CompletionReason = 'skipped') => { if (current) { issue(commandFor('skip')); remember(current, reason); const previousSinger = singerOfCurrent(); current = null; playback.state = 'idle'; playback.error = null; startNext(previousSinger); } };
+    const skippingFailedSong = () => failedSong !== null && playback.state === 'error' && failedSong.commandId === activeCommand?.commandId;
+    /** The player polls constantly, so checking on each request needs no timer. */
+    const advancePastFailedSong = () => {
+        if (!failedSong || !skippingFailedSong() || now() < failedSong.skipAt) return;
+        failedSong = null;
+        failedSongsInARow++;
+        skip('failed');
+    };
     const body = async (request: IncomingMessage) => {
         let data = ''; for await (const chunk of request) data += chunk;
         return data ? JSON.parse(data) : {};
@@ -240,9 +260,10 @@ export function createControlPlane(options: Options): ControlPlane {
         }
         if (request.headers.authorization !== `Bearer ${options.token}`) return send(response, 401, { error: 'unauthorized' });
         refreshLoadingDeadline();
+        advancePastFailedSong();
         try {
             if (request.method === 'GET' && urlObject.pathname === '/join-info') return send(response, 200, { joinUrl: joinUrl() });
-            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), history, sequence, playback, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
+            if (request.method === 'GET' && urlObject.pathname === '/status') return send(response, 200, { roomId: options.roomId, instanceId, current: current && serializeItem(current), queue: queue.map(serializeItem), history, sequence, playback: { ...playback, skipping: skippingFailedSong() }, activeCommand, desiredPaused, autoKj: { enabled: autoKjEnabled } });
             if (request.method === 'POST' && urlObject.pathname === '/search') {
                 const value = await body(request) as { query?: unknown; continuation?: unknown };
                 if (typeof value.query !== 'string' || value.query.trim().length === 0) return send(response, 400, { error: 'query required' });
@@ -368,8 +389,12 @@ export function createControlPlane(options: Options): ControlPlane {
                 if (acceptedEvents.size > 512) acceptedEvents.delete(acceptedEvents.values().next().value!);
                 playback.lastSeen = now();
                 if (event.type !== 'ready') playback.state = event.type;
-                if (event.type === 'error') { playback.error = event.message; loadingDeadline = null; }
-                else if (event.type === 'playing' || event.type === 'paused') { playback.error = null; loadingDeadline = null; }
+                if (event.type === 'error') {
+                    playback.error = event.message; loadingDeadline = null;
+                    const canSkip = !PLAYER_ERROR_CODES.has(event.code) && failedSongsInARow < MAX_FAILED_SONGS_IN_A_ROW;
+                    if (canSkip && failedSong?.commandId !== event.commandId) failedSong = { commandId: event.commandId, skipAt: now() + FAILED_SONG_DELAY_MS };
+                }
+                else if (event.type === 'playing' || event.type === 'paused') { playback.error = null; loadingDeadline = null; failedSong = null; failedSongsInARow = 0; }
                 if (event.type === 'ended') { remember(current, 'ended', event.timestamp); const previousSinger = singerOfCurrent(); current = null; startNext(previousSinger); }
                 return send(response, 204);
             }

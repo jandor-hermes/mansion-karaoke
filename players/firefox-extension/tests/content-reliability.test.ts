@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { installYouTubeContentScript } from '../src/content';
 import { normalizedVolume, serveTrackLoudness } from '../src/loudness';
+import { serveUnplayableReason } from '../src/playability';
 const identity = { commandId: 'play-1', roomId: 'r', itemId: 'one', videoId: 'dQw4w9WgXcQ', position: 0, presentation: true };
 afterEach(() => vi.unstubAllGlobals());
 function setup(overrides: { readyState?: number; play?: ReturnType<typeof vi.fn> } = {}) {
@@ -204,4 +205,19 @@ it('does not touch the volume of a video that is not the current song',async()=>
  (location as unknown as {href:string}).href='https://www.youtube.com/watch?v='+VIDEO_A;
  await message({type:'skip'});
  element.dispatchEvent(new Event('volumechange')); expect(element.volume).toBe(.9);
+});
+it.each([[false, 1], [true, 0]])('reports an unavailable video once unless it is already playing (%s)', async (playing, errors) => {
+ vi.useFakeTimers();
+ try {
+  const { element, send, createdNodes } = setup({ readyState: 0 });
+  const bridge = createdNodes.find(n => n.id.startsWith('karaoke-bridge-'))!;
+  serveUnplayableReason(bridge, bridge.id.slice('karaoke-bridge-'.length), () => ({ response: { playabilityStatus: { status: 'ERROR', reason: 'This video is unavailable' } }, videoId: identity.videoId }));
+  if (playing) element.dispatchEvent(new Event('playing'));
+  await vi.advanceTimersByTimeAsync(1_500);
+  expect(send.mock.calls.filter(([event]) => event.type === 'error')).toHaveLength(0);
+  await vi.advanceTimersByTimeAsync(30_000);
+  const reported = send.mock.calls.filter(([event]) => event.type === 'error').map(([event]) => event);
+  expect(reported).toHaveLength(errors);
+  if (errors) expect(reported[0]).toMatchObject({ commandId: identity.commandId, itemId: identity.itemId, code: 'UNPLAYABLE', message: 'This video is unavailable' });
+ } finally { vi.useRealTimers(); }
 });

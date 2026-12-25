@@ -1,5 +1,6 @@
 import { parseLoadVideoCommand, type LoadVideoCommand, type LoadVideoResult, YOUTUBE_VIDEO_ID } from './load-video';
 import { serveTrackLoudness } from './loudness';
+import { serveUnplayableReason } from './playability';
 import { PitchEngine } from './pitch/pitch-engine';
 import { clampSemitones, type PitchEngineStatus } from './pitch/pitch-messages';
 
@@ -108,6 +109,7 @@ function installPageBridge(): void {
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     };
     serveTrackLoudness(node, channel, () => player()?.getPlayerResponse?.());
+    serveUnplayableReason(node, channel, () => ({ response: player()?.getPlayerResponse?.(), videoId: adapter.getVideoId() }));
     node.addEventListener(`karaoke-load-request-${channel}`, () => {
         void (async () => {
             try {

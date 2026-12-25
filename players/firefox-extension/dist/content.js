@@ -6140,6 +6140,20 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     }
   }
 
+  // src/playability.ts
+  function requestUnplayableReason(node, channel, videoId) {
+    if (!YOUTUBE_VIDEO_ID.test(videoId)) return null;
+    delete node.dataset.karaokePlayabilityResponse;
+    node.dataset.karaokePlayabilityRequest = videoId;
+    node.dispatchEvent(new Event(`karaoke-playability-request-${channel}`));
+    try {
+      const response = JSON.parse(node.dataset.karaokePlayabilityResponse ?? "null");
+      return response?.videoId === videoId && typeof response.reason === "string" && response.reason ? response.reason : null;
+    } catch {
+      return null;
+    }
+  }
+
   // src/content.ts
   var video = () => document.querySelector("video");
   function classifyYouTubeError(documentLike, element) {
@@ -6282,6 +6296,22 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
       }
       if (retry) schedulePlay(element, retry.reason, retry.delay);
     };
+    let playabilityTimer;
+    const watchPlayability = (active, checksLeft = 25, previous = null) => {
+      clearTimeout(playabilityTimer);
+      if (checksLeft === 0) return;
+      playabilityTimer = setTimeout(() => {
+        if (session !== active || armed || retired) return;
+        const element = video();
+        const reason = matching() ? requestUnplayableReason(bridgeNode, channel, active.videoId) : null;
+        if (element && reason && reason === previous) {
+          debug("content unplayable", { commandId: active.commandId, videoId: active.videoId, reason });
+          report("error", element, { code: "UNPLAYABLE", message: reason });
+          return;
+        }
+        watchPlayability(active, checksLeft - 1, reason);
+      }, 1e3);
+    };
     const installTvJoinQr = () => {
       if (!joinUrl) return;
       const host = installJoinQr(document, joinUrl);
@@ -6361,6 +6391,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     attach();
+    if (session) watchPlayability(session);
     void browser.runtime.sendMessage({ type: "getJoinInfo" }).then((value) => {
       if (value && typeof value === "object" && typeof value.joinUrl === "string") {
         joinUrl = value.joinUrl;
@@ -6449,6 +6480,7 @@ html.${PRESENTATION_CLASS}, html.${PRESENTATION_CLASS} body { background: #000 !
             loading = false;
             persistSession();
             if (next.presentation) present();
+            watchPlayability(next);
             const current = video();
             if (current) {
               applyVolume(current);

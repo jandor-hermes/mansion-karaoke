@@ -8,6 +8,7 @@ import { playbackCommandSchema } from '../../../packages/playback-protocol/src';
 import type { PlaybackIdentity } from './index';
 import { clampSemitones } from './pitch/pitch-messages';
 import { normalizedVolume, requestTrackLoudness } from './loudness';
+import { requestUnplayableReason } from './playability';
 
 type Session = PlaybackIdentity & { position: number; presentation?: boolean; volume?: number; paused?: boolean; pitchSemitones?: number };
 const video = () => document.querySelector('video') as HTMLVideoElement | null;
@@ -137,6 +138,24 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         } finally { playInFlight = false; }
         if (retry) schedulePlay(element, retry.reason, retry.delay);
     };
+    // Checked once a second until the song plays. Two matching answers in a row
+    // rule out a passing state while YouTube is still loading.
+    let playabilityTimer: ReturnType<typeof setTimeout> | undefined;
+    const watchPlayability = (active: Session, checksLeft = 25, previous: string | null = null) => {
+        clearTimeout(playabilityTimer);
+        if (checksLeft === 0) return;
+        playabilityTimer = setTimeout(() => {
+            if (session !== active || armed || retired) return;
+            const element = video();
+            const reason = matching() ? requestUnplayableReason(bridgeNode, channel, active.videoId) : null;
+            if (element && reason && reason === previous) {
+                debug('content unplayable', { commandId: active.commandId, videoId: active.videoId, reason });
+                report('error', element, { code: 'UNPLAYABLE', message: reason });
+                return;
+            }
+            watchPlayability(active, checksLeft - 1, reason);
+        }, 1000);
+    };
     const installTvJoinQr = () => {
         if (!joinUrl) return;
         const host = installJoinQr(document, joinUrl);
@@ -214,6 +233,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     });
     observer.observe(document.documentElement, { childList: true, subtree: true });
     attach();
+    if (session) watchPlayability(session);
     void browser.runtime.sendMessage({ type: 'getJoinInfo' }).then((value: unknown) => {
         if (value && typeof value === 'object' && typeof (value as { joinUrl?: unknown }).joinUrl === 'string') {
             joinUrl = (value as { joinUrl: string }).joinUrl; installTvJoinQr();
@@ -302,6 +322,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                     // Preserve a document bootstrap for extension reload, without any bearer token.
                     persistSession();
                     if (next.presentation) present();
+                    watchPlayability(next);
                     const current = video();
                     if (current) { applyVolume(current); if (next.paused) current.pause(); else { await play(current, 'same-document-load'); if (!current.paused) report('playing', current); } }
                     // Play-carried pitch: apply only for this command's generation,
