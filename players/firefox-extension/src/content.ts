@@ -353,3 +353,5 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
     });
     return observer;
 }
+
+if (typeof browser !== 'undefined') installYouTubeContentScript();

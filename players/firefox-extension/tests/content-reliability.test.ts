@@ -221,3 +221,11 @@ it.each([[false, 1], [true, 0]])('reports an unavailable video once unless it is
   if (errors) expect(reported[0]).toMatchObject({ commandId: identity.commandId, itemId: identity.itemId, code: 'UNPLAYABLE', message: 'This video is unavailable' });
  } finally { vi.useRealTimers(); }
 });
+// The tests above install the script themselves, so only this one notices if it stops doing that by itself.
+it('starts by itself when Firefox loads it into a page', async () => {
+ setup();
+ const { addListener } = (globalThis as unknown as { browser: { runtime: { onMessage: { addListener: ReturnType<typeof vi.fn> } } } }).browser.runtime.onMessage;
+ addListener.mockClear(); vi.resetModules();
+ await import('../src/content');
+ expect(addListener).toHaveBeenCalledOnce();
+});
