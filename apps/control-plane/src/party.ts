@@ -477,9 +477,7 @@ export class Party {
 
     /** Waiting songs in the order they will play, with the estimated wait for each. */
     private upcoming() {
-        const order = this.autoKjEnabled
-            ? playOrder(this.queue, this.currentSinger())
-            : this.queue;
+        const order = this.autoKjEnabled ? playOrder(this.queue, this.currentSinger()) : this.queue;
         const { seconds, at } = this.progress;
         const elapsed = seconds + (at === null ? 0 : (this.now() - at) / 1000);
         let startsInSeconds = this.current
