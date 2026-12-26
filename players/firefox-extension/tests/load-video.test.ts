@@ -27,9 +27,9 @@ describe('same-document load protocol', () => {
         const node = new EventTarget() as EventTarget & { dataset: Record<string, string> };
         node.dataset = {};
         node.addEventListener('karaoke-load-request-testchannel', () => {
-            const request = JSON.parse(node.dataset.karaokeRequest);
+            const request = JSON.parse(node.dataset.karaokeLoadRequest);
             expect(request).toEqual({ requestId: expect.any(String), videoId: 'dQw4w9WgXcQ', position: 9 });
-            node.dataset.karaokeResponse = JSON.stringify({
+            node.dataset.karaokeLoadResponse = JSON.stringify({
                 requestId: request.requestId,
                 result: { ok: true, mode: 'yt-navigate', videoId: request.videoId, fullscreenRetained: true },
             });

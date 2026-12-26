@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CommandRouter, createControllerClient, createInitialPlayerState, type BrowserTabs, type PlayerState } from '../src';
+import { PlayerTab, createControllerClient, createInitialPlayerState, type BrowserTabs, type PlayerState } from '../src';
+import { desired } from './desired';
 
 const videoA = 'M7lc1UVf-VE';
 const videoB = 'dQw4w9WgXcQ';
 const bootstrap = (url: string) => JSON.parse(decodeURIComponent(new URL(url).hash.slice('#karaoke='.length)));
 
-describe('Firefox command router', () => {
+describe('player tab', () => {
     it('switches a subsequent song in the existing document after verified content load', async () => {
         const state = createInitialPlayerState();
         const sendMessage = vi.fn(async (_tabId: number, message: { type: string; videoId?: string }) => {
@@ -15,11 +16,11 @@ describe('Firefox command router', () => {
             return { ok: true, mode: 'yt-navigate', videoId: message.videoId, fullscreenRetained: true };
         });
         const tabs: BrowserTabs = { get: vi.fn().mockResolvedValue({ id: 41 }), create: vi.fn().mockResolvedValue({ id: 41 }), update: vi.fn().mockResolvedValue({ id: 41 }) };
-        const router = new CommandRouter(tabs, sendMessage);
-        const play = { type: 'play' as const, commandId: 'c1', roomId: 'r1', issuedAt: 1, itemId: 'i1', videoId: videoA, position: 4 };
+        const player = new PlayerTab(state, tabs, sendMessage);
+        const play = { commandId: 'c1', roomId: 'r1', itemId: 'i1', videoId: videoA, position: 4, pitchSemitones: 0 };
 
-        await router.route(play, state);
-        await router.route({ ...play, commandId: 'c2', itemId: 'i2', videoId: videoB, position: 7 }, state);
+        await player.play(play);
+        await player.play({ ...play, commandId: 'c2', itemId: 'i2', videoId: videoB, position: 7, pitchSemitones: 0 });
 
         expect(tabs.create).toHaveBeenCalledTimes(1);
         expect(sendMessage).toHaveBeenCalledWith(41, {
@@ -32,10 +33,10 @@ describe('Firefox command router', () => {
 
     it('falls back to a full navigation with immutable karaoke bootstrap when same-document loading rejects', async () => {
         const tabs: BrowserTabs = { get: vi.fn().mockResolvedValue({ id: 41 }), create: vi.fn().mockResolvedValue({ id: 41 }), update: vi.fn().mockResolvedValue({ id: 41 }) };
-        const router = new CommandRouter(tabs, vi.fn().mockRejectedValue(new Error('content script unavailable')));
         const state: PlayerState = { ...createInitialPlayerState(), tabId: 41, itemId: 'i1', videoId: videoA };
+        const player = new PlayerTab(state, tabs, vi.fn().mockRejectedValue(new Error('content script unavailable')));
 
-        await router.route({ type: 'play', commandId: 'c2', roomId: 'r1', issuedAt: 2, itemId: 'i2', videoId: videoB, position: 7 }, state);
+        await player.play({ commandId: 'c2', roomId: 'r1', itemId: 'i2', videoId: videoB, position: 7, pitchSemitones: 0 });
 
         const url = (tabs.update as ReturnType<typeof vi.fn>).mock.calls[0][1].url;
         expect(new URL(url).searchParams.get('v')).toBe(videoB);
@@ -47,10 +48,10 @@ describe('Firefox command router', () => {
         vi.useFakeTimers();
         try {
             const tabs: BrowserTabs = { get: vi.fn().mockResolvedValue({ id: 41 }), create: vi.fn(), update: vi.fn().mockResolvedValue({ id: 41 }) };
-            const router = new CommandRouter(tabs, vi.fn(() => new Promise<never>(() => undefined)), undefined, 25);
             const state: PlayerState = { ...createInitialPlayerState(), tabId: 41 };
+            const player = new PlayerTab(state, tabs, vi.fn(() => new Promise<never>(() => undefined)), undefined, 25);
 
-            const routed = router.route({ type: 'play', commandId: 'c2', roomId: 'r1', issuedAt: 2, itemId: 'i2', videoId: videoB, position: 7 }, state);
+            const routed = player.play({ commandId: 'c2', roomId: 'r1', itemId: 'i2', videoId: videoB, position: 7, pitchSemitones: 0 });
             await vi.advanceTimersByTimeAsync(25);
             await routed;
 
@@ -63,10 +64,10 @@ describe('Firefox command router', () => {
     it('tracks the dedicated window id for later fullscreen use', async () => {
         const tabs: BrowserTabs = { get: vi.fn().mockResolvedValue({ id: 9, windowId: 77 }), create: vi.fn().mockResolvedValue({ id: 9, windowId: 77 }), update: vi.fn().mockResolvedValue({ id: 9, windowId: 77 }) };
         const windows = { update: vi.fn().mockResolvedValue({ id: 77, state: 'fullscreen' }) };
-        const router = new CommandRouter(tabs, vi.fn());
         const state = createInitialPlayerState();
-        await router.route({ type: 'play', commandId: 'c1', roomId: 'r1', issuedAt: 1, itemId: 'i1', videoId: videoB, position: 0 }, state);
-        await router.route({ type: 'fullscreen', commandId: 'c2', roomId: 'r1', issuedAt: 2 }, state);
+        const player = new PlayerTab(state, tabs, vi.fn());
+        await player.play({ commandId: 'c1', roomId: 'r1', itemId: 'i1', videoId: videoB, position: 0, pitchSemitones: 0 });
+        await player.fullscreen();
         expect(state.windowId).toBe(77);
         expect(windows.update).not.toHaveBeenCalled();
     });
@@ -75,19 +76,19 @@ describe('Firefox command router', () => {
         const tabs: BrowserTabs = { get: vi.fn().mockResolvedValue({ id: 9, windowId: 77 }), create: vi.fn(), update: vi.fn(), sendMessage: vi.fn() };
         const windows = { update: vi.fn().mockResolvedValue({ id: 77, state: 'fullscreen' }) };
         const sendMessage = vi.fn().mockResolvedValue(undefined);
-        const router = new CommandRouter(tabs, sendMessage, windows);
-        await router.route({ type: 'fullscreen', commandId: 'c3', roomId: 'r1', issuedAt: 3 }, { ...createInitialPlayerState(), tabId: 9, windowId: 77 });
+        const player = new PlayerTab({ ...createInitialPlayerState(), tabId: 9, windowId: 77 }, tabs, sendMessage, windows);
+        await player.fullscreen();
         expect(sendMessage).toHaveBeenCalledWith(9, { type: 'fullscreen' });
         expect(windows.update).toHaveBeenCalledWith(77, { state: 'fullscreen' });
     });
 
-    it('automatically fullscreens the Firefox window for every play command', async () => {
+    it('automatically fullscreens the Firefox window for every song', async () => {
         const tabs: BrowserTabs = { get: vi.fn(), create: vi.fn().mockResolvedValue({ id: 9, windowId: 77 }), update: vi.fn() };
         const windows = { update: vi.fn().mockResolvedValue({ id: 77, state: 'fullscreen' }) };
-        const router = new CommandRouter(tabs, vi.fn(), windows);
         const state = createInitialPlayerState();
+        const player = new PlayerTab(state, tabs, vi.fn(), windows);
 
-        await router.route({ type: 'play', commandId: 'c1', roomId: 'r1', issuedAt: 1, itemId: 'i1', videoId: videoB, position: 0 }, state);
+        await player.play({ commandId: 'c1', roomId: 'r1', itemId: 'i1', videoId: videoB, position: 0, pitchSemitones: 0 });
 
         expect(state.presentation).toBe(true);
         expect(bootstrap((tabs.create as ReturnType<typeof vi.fn>).mock.calls[0][0].url)).toMatchObject({ presentation: true });
@@ -96,48 +97,61 @@ describe('Firefox command router', () => {
 
     it('reports fullscreen failure when the player tab is unavailable', async () => {
         const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-        const router = new CommandRouter({ get: vi.fn(), create: vi.fn(), update: vi.fn() }, vi.fn());
-        await router.route({ type: 'fullscreen', commandId: 'c4', roomId: 'r1', issuedAt: 4 }, createInitialPlayerState());
+        const player = new PlayerTab(createInitialPlayerState(), { get: vi.fn(), create: vi.fn(), update: vi.fn() }, vi.fn());
+        await player.fullscreen();
         expect(errorSpy).toHaveBeenCalledWith('[karaoke-player] fullscreen failed: player tab unavailable');
         errorSpy.mockRestore();
     });
 
-    it('routes controls, then skip clears active identity and reports idle', async () => {
+    it('sends controls, then stopping clears the active identity and reports idle', async () => {
         const sendMessage = vi.fn().mockResolvedValue(undefined);
-        const router = new CommandRouter({ get: vi.fn(), create: vi.fn(), update: vi.fn() }, sendMessage);
         const state: PlayerState = { ...createInitialPlayerState(), tabId: 9, commandId: 'active-command', roomId: 'r1', itemId: 'i1', videoId: videoB };
+        const player = new PlayerTab(state, { get: vi.fn(), create: vi.fn(), update: vi.fn() }, sendMessage);
 
-        await router.route({ type: 'pause', commandId: 'c1', roomId: 'r1', issuedAt: 1 }, state);
-        await router.route({ type: 'resume', commandId: 'c2', roomId: 'r1', issuedAt: 2 }, state);
-        await router.route({ type: 'setVolume', commandId: 'c3', roomId: 'r1', issuedAt: 3, volume: 0.5 }, state);
-        await router.route({ type: 'skip', commandId: 'c4', roomId: 'r1', issuedAt: 4 }, state);
+        await player.setPaused(true);
+        await player.setPaused(false);
+        await player.setVolume(.5);
+        await player.stop();
 
         expect(sendMessage.mock.calls.map(([tab, message]) => [tab, message.type])).toEqual([[9, 'pause'], [9, 'resume'], [9, 'setVolume'], [9, 'skip']]);
         expect(state.status).toBe('idle');
         expect(state.commandId).toBeUndefined();
     });
+
+    it('forgets the song even when the tab cannot be told to stop', async () => {
+        const state: PlayerState = { ...createInitialPlayerState(), tabId: 9, commandId: 'active-command', roomId: 'r1', itemId: 'i1', videoId: videoB };
+        const player = new PlayerTab(state, { get: vi.fn(), create: vi.fn(), update: vi.fn() }, vi.fn().mockRejectedValue(new Error('no tab')));
+        await expect(player.stop()).rejects.toThrow('no tab');
+        expect(state.commandId).toBeUndefined();
+    });
+
+    it('carries the song key into the same-document load', async () => {
+        const sendMessage = vi.fn().mockResolvedValue({});
+        const player = new PlayerTab({ ...createInitialPlayerState(), tabId: 9 }, { get: vi.fn().mockResolvedValue({ id: 9 }), create: vi.fn(), update: vi.fn() }, sendMessage);
+        await player.play({ commandId: 'c1', roomId: 'r1', itemId: 'i1', videoId: videoB, position: 0, pitchSemitones: 2 });
+        expect(sendMessage).toHaveBeenCalledWith(9, expect.objectContaining({ type: 'loadVideo', commandId: 'c1', pitchSemitones: 2 }));
+    });
 });
 
 describe('loopback controller client', () => {
-    it('rejects a malformed controller response before routing it', async () => {
-        const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ command: { type: 'not-valid' }, sequence: 1 }), { status: 200 }));
-        await expect(createControllerClient({ baseUrl: 'http://127.0.0.1:3010', token: 'session-token', fetcher }).poll(0)).rejects.toThrow();
-    });
+    const client = (body: unknown, status = 200) => {
+        const fetcher = vi.fn<(url: string, init: { headers: Record<string, string> }) => Promise<Response>>(async () => new Response(status === 204 ? null : JSON.stringify(body), { status }));
+        return { fetcher, ...createControllerClient({ baseUrl: 'http://127.0.0.1:3010/', token: 'session-token', fetcher: fetcher as never }) };
+    };
 
-    it('requires instance identity with the durable poll sequence', async () => {
-        const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ command: null, sequence: 8, instanceId: 'instance-1' }), { status: 200 }));
-        await expect(createControllerClient({ baseUrl: 'http://127.0.0.1:3010', token: 'session-token', fetcher }).poll(7)).resolves.toEqual({ command: null, sequence: 8, instanceId: 'instance-1' });
+    it('rejects a malformed or failed controller answer', async () => {
+        await expect(client({ ...desired(), play: { commandId: 'c' } }).desiredState()).rejects.toThrow();
+        await expect(client({ ...desired(), instanceId: undefined }).desiredState()).rejects.toThrow();
+        await expect(client({}, 500).desiredState()).rejects.toThrow('500');
     });
 
     it('uses the configured loopback URL and session token for polling and events', async () => {
-        const fetcher = vi.fn()
-            .mockResolvedValueOnce(new Response(JSON.stringify({ command: null, sequence: 7, instanceId: 'instance-1' }), { status: 200 }))
-            .mockResolvedValueOnce(new Response(null, { status: 204 }));
-        const client = createControllerClient({ baseUrl: 'http://127.0.0.1:3010/', token: 'session-token', fetcher });
-        await client.poll(7);
-        await client.publish({ type: 'ready', commandId: 'command-1', roomId: 'r1', sequence: 1, timestamp: 2, itemId: 'i1', videoId: videoB });
-        expect(fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:3010/command?after=7');
-        expect(fetcher.mock.calls[0][1].headers.Authorization).toBe('Bearer session-token');
-        expect(fetcher.mock.calls[1][0]).toBe('http://127.0.0.1:3010/events');
+        const polling = client(desired());
+        await expect(polling.desiredState()).resolves.toEqual(desired());
+        expect(polling.fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:3010/player');
+        expect(polling.fetcher.mock.calls[0][1].headers.Authorization).toBe('Bearer session-token');
+        const publishing = client(null, 204);
+        await publishing.publish({ type: 'ready', commandId: 'command-1', roomId: 'r1', sequence: 1, timestamp: 2, itemId: 'i1', videoId: videoB });
+        expect(publishing.fetcher.mock.calls[0][0]).toBe('http://127.0.0.1:3010/events');
     });
 });

@@ -1,6 +1,9 @@
+import { serveBridge } from './bridge';
 import { parseLoadVideoCommand, type LoadVideoCommand, type LoadVideoResult, YOUTUBE_VIDEO_ID } from './load-video';
+import { serveTrackLoudness } from './loudness';
+import { serveUnplayableReason } from './playability';
 import { PitchEngine } from './pitch/pitch-engine';
-import { clampSemitones, type PitchEngineStatus } from './pitch/pitch-messages';
+import { clampSemitones } from './pitch/pitch-messages';
 
 export type YouTubePageAdapter = {
     dispatchNavigate(videoId: string, position: number): boolean;
@@ -72,6 +75,7 @@ function installPageBridge(): void {
     const player = () => document.getElementById('movie_player') as (HTMLElement & {
         getVideoData?: () => { video_id?: string; title?: string; author?: string };
         loadVideoById?: (options: { videoId: string; startSeconds: number }) => void;
+        getPlayerResponse?: () => unknown;
     }) | null;
     const adapter: YouTubePageAdapter = {
         dispatchNavigate(videoId) {
@@ -105,17 +109,12 @@ function installPageBridge(): void {
         getFullscreenElement: () => document.fullscreenElement,
         wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
     };
-    node.addEventListener(`karaoke-load-request-${channel}`, () => {
-        void (async () => {
-            try {
-                const envelope = JSON.parse(node.dataset.karaokeRequest ?? 'null') as { requestId?: unknown; videoId?: unknown; position?: unknown } | null;
-                if (!envelope || typeof envelope.requestId !== 'string' || typeof envelope.videoId !== 'string' || !YOUTUBE_VIDEO_ID.test(envelope.videoId)) return;
-                const command: LoadVideoCommand = { type: 'loadVideo', videoId: envelope.videoId, position: Number(envelope.position) };
-                const result = await loadVideoInPage(command, adapter);
-                node.dataset.karaokeResponse = JSON.stringify({ requestId: envelope.requestId, result });
-                node.dispatchEvent(new Event(`karaoke-load-response-${channel}`));
-            } catch { /* malformed page request has no authority */ }
-        })();
+    serveTrackLoudness(node, channel, () => player()?.getPlayerResponse?.());
+    serveUnplayableReason(node, channel, () => ({ response: player()?.getPlayerResponse?.(), videoId: adapter.getVideoId() }));
+    serveBridge(node, channel, 'Load', ({ videoId, position }) => {
+        if (typeof videoId !== 'string' || !YOUTUBE_VIDEO_ID.test(videoId)) return;
+        const command: LoadVideoCommand = { type: 'loadVideo', videoId, position: Number(position) };
+        return loadVideoInPage(command, adapter);
     });
 }
 
@@ -124,18 +123,6 @@ const _pitchScript = typeof document !== 'undefined' ? (document.currentScript a
 const _pitchBaseUrl = _pitchScript?.src ? _pitchScript.src.substring(0, _pitchScript.src.lastIndexOf('/') + 1) : '';
 const _pitchChannel = _pitchScript?.dataset.karaokeChannel ?? '';
 const _pitchNodeId = _pitchScript?.dataset.karaokeNode ?? '';
-
-function serializeEngineStatus(s: PitchEngineStatus, requestId?: string): Record<string, unknown> {
-    return {
-        requestId: requestId ?? null,
-        contextState: s.contextState,
-        sampleRate: s.sampleRate,
-        status: s.status,
-        semitones: s.semitones,
-        requestedSemitones: s.requestedSemitones,
-        processorLatencyMs: s.processorLatencyMs,
-    };
-}
 
 function installPitchEngine(): void {
     if (!_pitchBaseUrl || !_pitchChannel || !_pitchNodeId) return;
@@ -200,31 +187,16 @@ function installPitchEngine(): void {
         engine.releaseElement();
     };
 
-    // Listen for pitch requests from content script — echo requestId in response
-    node.addEventListener(`karaoke-pitch-request-${_pitchChannel}`, () => {
-        void (async () => {
-            try {
-                const envelope = JSON.parse(node.dataset.karaokePitchRequest ?? 'null') as { requestId?: unknown; semitones?: unknown } | null;
-                if (!envelope || typeof envelope.semitones !== 'number') return;
-                // Capture if not yet captured
-                captureCurrentVideo();
-                await engine.setPitch(clampSemitones(envelope.semitones));
-                node.dataset.karaokePitchResponse = JSON.stringify(
-                    serializeEngineStatus(engine.getStatus(), envelope.requestId as string | undefined)
-                );
-                node.dispatchEvent(new Event(`karaoke-pitch-response-${_pitchChannel}`));
-            } catch { /* malformed */ }
-        })();
+    serveBridge(node, _pitchChannel, 'Pitch', async ({ semitones }) => {
+        if (typeof semitones !== 'number') return;
+        // Capture if not yet captured
+        captureCurrentVideo();
+        await engine.setPitch(clampSemitones(semitones));
+        return engine.getStatus();
     });
 
-    // Read-only status query with requestId echo
-    node.addEventListener(`karaoke-pitch-inspect-${_pitchChannel}`, () => {
-        const envelope = JSON.parse(node.dataset.karaokePitchRequest ?? 'null') as { requestId?: unknown } | null;
-        node.dataset.karaokePitchResponse = JSON.stringify(
-            serializeEngineStatus(engine.getStatus(), (envelope?.requestId as string) ?? undefined)
-        );
-        node.dispatchEvent(new Event(`karaoke-pitch-response-${_pitchChannel}`));
-    });
+    // Read-only status query
+    serveBridge(node, _pitchChannel, 'PitchInspect', () => engine.getStatus());
 }
 
 if (typeof document !== 'undefined') {

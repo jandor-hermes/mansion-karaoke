@@ -1,7 +1,7 @@
 {
     "name": "mansion-karaoke",
     "private": true,
-    "packageManager": "bun@1.3.13",
+    "packageManager": "bun@1.4.5",
     "license": "MIT",
     "repository": {
         "type": "git",
@@ -15,14 +15,8 @@
         "packages/*"
     ],
     "scripts": {
-        "dev:web": "turbo run dev --filter='@vkara/web'",
-        "dev:api": "turbo run dev --filter='@vkara/api'",
-        "build:web": "turbo run build --filter='@vkara/web'",
-        "build:api": "turbo run build --filter='@vkara/api'",
-        "lint": "turbo run lint",
-        "lint:fix": "turbo run lint:fix",
-        "build": "turbo run build",
-        "dev": "turbo run dev --filter='@vkara/web' --filter='@vkara/api'",
+        "lint": "eslint packages apps players",
+        "lint:fix": "eslint packages apps players --fix",
         "format": "prettier --write .",
         "format:check": "prettier --check .",
         "test": "vitest run --config vitest.config.mts",
@@ -34,22 +28,16 @@
         "firefox:lint": "if command -v web-ext >/dev/null 2>&1; then web-ext lint --source-dir players/firefox-extension/dist; else echo 'web-ext not installed; manual Firefox lint gate remains'; fi",
         "karaoke:dev": "./scripts/karaoke-dev.sh run",
         "karaoke:dev:test": "node --test scripts/karaoke-dev.test.mjs",
-        "macos:build": "./packaging/macos/build-app.sh",
-        "macos:test": "node --test packaging/macos/*.test.mjs",
-        "typecheck": "bun run typecheck:api && bun run typecheck:web",
-        "typecheck:api": "cd apps/api && bunx tsc --noEmit",
-        "typecheck:web": "cd apps/web && bunx tsc --noEmit",
-        "ci": "bun run test && bun run typecheck && bun run lint && bun run build"
+        "host:build": "node packaging/host/build.mjs",
+        "host:smoke": "node packaging/host/smoke.mjs",
+        "host:test": "node --test packaging/host/*.test.mjs",
+        "typecheck": "tsc -p apps/control-plane --noEmit && tsc -p packages/playback-protocol --noEmit && bun run firefox:check",
+        "ci": "bun run typecheck && bun run lint && bun run test && bun run firefox:build && bun run firefox:verify && bun run karaoke:dev:test && bun run host:test"
     },
     "devDependencies": {
-        "@eslint/eslintrc": "^3.3.1",
         "@eslint/js": "^9.28.0",
-        "@next/eslint-plugin-next": "15.5.18",
         "eslint": "^9.28.0",
-        "eslint-config-next": "15.5.18",
-        "eslint-plugin-react-hooks": "^5.2.0",
         "prettier": "^3.6.2",
-        "turbo": "latest",
         "typescript": "5.7.3",
         "typescript-eslint": "^8.33.0",
         "vitest": "^3.2.4"

@@ -1,5 +1,6 @@
 /* global browser */
 import { installJoinQr } from './join-qr';
+import { keepAwake } from './keep-awake';
 
 async function installDisplay() {
     const status = document.getElementById('display-status');
@@ -14,4 +15,5 @@ async function installDisplay() {
     }
 }
 
+keepAwake();
 void installDisplay();

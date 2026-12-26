@@ -1,4 +1,4 @@
-import { playbackCommandSchema, playbackEventSchema, type PlaybackCommand, type PlaybackEvent } from '../../../packages/playback-protocol/src';
+import { desiredPlayerStateSchema, playbackEventSchema, type DesiredPlayerState, type Play, type PlaybackEvent } from '../../../packages/playback-protocol/src';
 import { parseLoadVideoResult, type LoadVideoCommand } from './load-video';
 
 export type PlayerStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
@@ -15,10 +15,12 @@ export type SendMessage = (tabId: number, message: ContentCommand) => Promise<un
 export const createInitialPlayerState = (): PlayerState => ({ tabId: null, windowId: null, status: 'idle', volume: .75 });
 const debug = (...args: unknown[]) => console.debug('[karaoke-player]', ...args);
 
-export class CommandRouter {
-    constructor(private readonly tabs: BrowserTabs, private readonly sendMessage: SendMessage = async () => undefined,
+/** Drives the player tab. Each method updates `state` first, so events from a
+ * replaced song are recognised as stale even when messaging the tab fails. */
+export class PlayerTab {
+    constructor(private readonly state: PlayerState, private readonly tabs: BrowserTabs, private readonly sendMessage: SendMessage = async () => undefined,
         private readonly windows?: BrowserWindows, private readonly loadTimeoutMs = 8000,
-        /** Experimental: when true, play commands leave presentation alone; the host issues explicit fullscreen commands instead. */
+        /** Experimental: when true, playing a song leaves presentation alone; the host requests fullscreen instead. */
         private readonly hostControlsPresentation = false) {}
 
     private async sendLoadVideo(tabId: number, message: ContentCommand): Promise<unknown> {
@@ -30,79 +32,84 @@ export class CommandRouter {
         } finally { if (timeout !== undefined) clearTimeout(timeout); }
     }
 
-    async route(input: unknown, state: PlayerState): Promise<void> {
-        const command = playbackCommandSchema.parse(input);
-        debug('command received', { type: command.type, commandId: command.commandId });
-        if (command.type === 'play') {
-            const identity = { commandId: command.commandId, itemId: command.itemId, videoId: command.videoId, roomId: command.roomId };
-            const presentation = !this.hostControlsPresentation;
-            Object.assign(state, identity, { status: 'loading', pitchSemitones: command.pitchSemitones, presentation: state.presentation || presentation });
-            const volume = state.volume ?? .75;
-            const paused = state.desiredPaused ?? false;
-            // Immutable document bootstrap: old documents cannot ask for a new identity.
-            const bootstrap = { ...command, presentation, volume, paused };
-            const url = `https://www.youtube.com/watch?v=${command.videoId}#karaoke=${encodeURIComponent(JSON.stringify(bootstrap))}`;
-            if (state.tabId !== null) {
-                try {
-                    const existing = await this.tabs.get(state.tabId);
-                    state.windowId = existing.windowId ?? state.windowId ?? null;
-                } catch { state.tabId = null; }
-            }
-            if (state.tabId === null) {
-                const tab = await this.tabs.create({ url, active: true });
-                state.tabId = tab.id ?? null; state.windowId = tab.windowId ?? null;
-                debug('play navigation created', { commandId: command.commandId, tabId: state.tabId, windowId: state.windowId });
-                if (!this.hostControlsPresentation && state.windowId != null && this.windows) {
-                    try { await this.windows.update(state.windowId, { state: 'fullscreen' }); debug('play window presentation applied', { commandId: command.commandId, windowId: state.windowId }); }
-                    catch (error) { console.error('[karaoke-player] Firefox window fullscreen failed', error); }
-                }
-                return;
-            }
+    private async send(message: ContentCommand): Promise<unknown> {
+        return this.state.tabId === null ? undefined : this.sendMessage(this.state.tabId, message);
+    }
+
+    private async fullscreenWindow(): Promise<void> {
+        if (this.state.windowId != null && this.windows) await this.windows.update(this.state.windowId, { state: 'fullscreen' });
+    }
+
+    /** Take on a song without loading it. */
+    adopt({ commandId, roomId, itemId, videoId, pitchSemitones }: Play): void {
+        Object.assign(this.state, { commandId, roomId, itemId, videoId, pitchSemitones });
+    }
+
+    async play(play: Play): Promise<void> {
+        const { state } = this;
+        const presentation = !this.hostControlsPresentation;
+        this.adopt(play);
+        state.status = 'loading';
+        state.presentation ||= presentation;
+        // Immutable document bootstrap: old documents cannot ask for a new identity.
+        const bootstrap = { ...play, presentation, volume: state.volume ?? .75, paused: state.desiredPaused ?? false };
+        const url = `https://www.youtube.com/watch?v=${play.videoId}#karaoke=${encodeURIComponent(JSON.stringify(bootstrap))}`;
+        if (state.tabId !== null) {
             try {
-                const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: 'loadVideo', ...identity, position: command.position, presentation, volume, paused, pitchSemitones: command.pitchSemitones }));
-                if (result?.ok && result.videoId === command.videoId) {
-                    debug('play applied in existing document', { commandId: command.commandId, videoId: result.videoId, mode: result.mode });
-                    if (!this.hostControlsPresentation && state.windowId != null && this.windows) await this.windows.update(state.windowId, { state: 'fullscreen' });
-                    return;
-                }
-            } catch (error) { debug('same-document load failed; using full navigation', { error }); }
+                const existing = await this.tabs.get(state.tabId);
+                state.windowId = existing.windowId ?? state.windowId ?? null;
+            } catch { state.tabId = null; }
+        }
+        if (state.tabId === null) {
+            const tab = await this.tabs.create({ url, active: true });
+            state.tabId = tab.id ?? null; state.windowId = tab.windowId ?? null;
+            debug('play navigation created', { commandId: play.commandId, tabId: state.tabId, windowId: state.windowId });
+            if (presentation) await this.fullscreenWindow().catch(error => console.error('[karaoke-player] Firefox window fullscreen failed', error));
+            return;
+        }
+        let loaded = false;
+        try {
+            const result = parseLoadVideoResult(await this.sendLoadVideo(state.tabId, { type: 'loadVideo', ...bootstrap }));
+            loaded = result?.ok === true && result.videoId === play.videoId;
+            if (loaded) debug('play applied in existing document', { commandId: play.commandId, videoId: play.videoId, mode: result?.mode });
+        } catch (error) { debug('same-document load failed; using full navigation', { error }); }
+        if (!loaded) {
             await this.tabs.update(state.tabId, { url, active: true });
-            debug('play full navigation applied', { commandId: command.commandId, tabId: state.tabId });
-            if (!this.hostControlsPresentation && state.windowId != null && this.windows) await this.windows.update(state.windowId, { state: 'fullscreen' });
-            return;
+            debug('play full navigation applied', { commandId: play.commandId, tabId: state.tabId });
         }
-        if (command.type === 'skip') {
-            // Retire first, even when messaging fails. Late events must not advance anything.
-            delete state.commandId; delete state.itemId; delete state.videoId; delete state.roomId; delete state.pitchSemitones;
-            state.status = 'idle'; state.desiredPaused = false;
-            if (state.tabId !== null) await this.sendMessage(state.tabId, { type: 'skip' });
-            return;
-        }
-        if (command.type === 'setPitch') {
-            // Identity guard: a control for an old play generation (or a different
-            // item) must never touch the current session.
-            if (command.playCommandId !== state.commandId || command.itemId !== state.itemId) {
-                debug('setPitch ignored for stale generation', { commandId: command.commandId, playCommandId: command.playCommandId });
-                return;
-            }
-            state.pitchSemitones = command.pitchSemitones;
-            if (state.tabId === null) return;
-            await this.sendMessage(state.tabId, { type: 'pitchSet', itemId: command.itemId, playCommandId: command.playCommandId, pitchSemitones: command.pitchSemitones });
-            return;
-        }
-        if (command.type === 'fullscreen') {
-            state.presentation = true;
-            if (state.tabId === null) { console.error('[karaoke-player] fullscreen failed: player tab unavailable'); return; }
-            try { await this.sendMessage(state.tabId, { type: 'fullscreen' }); }
-            catch (error) { console.error('[karaoke-player] video presentation failed', error); }
-            if (state.windowId != null && this.windows) await this.windows.update(state.windowId, { state: 'fullscreen' });
-            return;
-        }
-        if (command.type === 'setVolume') state.volume = command.volume;
-        if (command.type === 'pause' || command.type === 'resume') state.desiredPaused = command.type === 'pause';
-        if (state.tabId === null) return;
-        if (command.type === 'pause' || command.type === 'resume') await this.sendMessage(state.tabId, { type: command.type });
-        if (command.type === 'setVolume') await this.sendMessage(state.tabId, { type: 'setVolume', volume: command.volume });
+        if (presentation) await this.fullscreenWindow();
+    }
+
+    async stop(): Promise<void> {
+        const { state } = this;
+        delete state.commandId; delete state.itemId; delete state.videoId; delete state.roomId; delete state.pitchSemitones;
+        state.status = 'idle';
+        await this.send({ type: 'skip' });
+    }
+
+    async setPaused(paused: boolean): Promise<void> {
+        this.state.desiredPaused = paused;
+        await this.send({ type: paused ? 'pause' : 'resume' });
+    }
+
+    async setVolume(volume: number): Promise<void> {
+        this.state.volume = volume;
+        await this.send({ type: 'setVolume', volume });
+    }
+
+    async setPitch({ itemId, commandId, pitchSemitones }: Play): Promise<void> {
+        this.state.pitchSemitones = pitchSemitones;
+        const answer = await this.send({ type: 'pitchSet', itemId, playCommandId: commandId, pitchSemitones }) as { error?: string } | undefined;
+        // The page being left still answers while the next one loads.
+        if (answer?.error) throw new Error(answer.error);
+    }
+
+    async fullscreen(): Promise<void> {
+        this.state.presentation = true;
+        if (this.state.tabId === null) { console.error('[karaoke-player] fullscreen failed: player tab unavailable'); return; }
+        try { await this.send({ type: 'fullscreen' }); }
+        catch (error) { console.error('[karaoke-player] video presentation failed', error); }
+        await this.fullscreenWindow();
     }
 }
 
@@ -119,23 +126,10 @@ export function createControllerClient(options: { baseUrl: string; token: string
             if (typeof payload?.joinUrl !== 'string') throw new Error('Malformed join info response');
             return payload as { joinUrl: string };
         },
-        async status() {
-            const response = await request('/status');
-            if (!response.ok) throw new Error(`Controller status failed: ${response.status}`);
-            const value = await response.json();
-            if (typeof value?.instanceId !== 'string' || !Number.isSafeInteger(value.sequence) || value.sequence < 0 || !value.playback || typeof value.playback.volume !== 'number') throw new Error('Malformed controller status');
-            const activeCommand = value.activeCommand === null ? null : playbackCommandSchema.parse(value.activeCommand);
-            if (activeCommand && activeCommand.type !== 'play') throw new Error('Malformed active command');
-            return { instanceId: value.instanceId as string, sequence: value.sequence as number, activeCommand, desiredPaused: value.desiredPaused === true, volume: value.playback.volume as number,
-                current: value.current ?? null, queue: Array.isArray(value.queue) ? value.queue : [], playbackState: typeof value.playback?.state === 'string' ? value.playback.state : 'idle' };
-        },
-        async poll(after: number) {
-            const response = await request(`/command?after=${after}`);
+        async desiredState(): Promise<DesiredPlayerState> {
+            const response = await request('/player');
             if (!response.ok) throw new Error(`Controller poll failed: ${response.status}`);
-            const value = await response.json();
-            if (!value || typeof value.instanceId !== 'string' || !Number.isSafeInteger(value.sequence) || value.sequence < 0) throw new Error('Malformed controller response');
-            const command = value.command === null ? null : playbackCommandSchema.parse(value.command);
-            return { command, sequence: value.sequence as number, instanceId: value.instanceId as string };
+            return desiredPlayerStateSchema.parse(await response.json());
         },
         async publish(event: PlaybackEvent) {
             const body = JSON.stringify(playbackEventSchema.parse(event));

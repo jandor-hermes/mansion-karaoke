@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { startBackground } from '../src/background';
+import { desired } from './desired';
 
-const activePlay = { type: 'play' as const, commandId: 'generation-1', roomId: 'room-1', issuedAt: 1, itemId: 'item-1', videoId: 'dQw4w9WgXcQ', position: 12 };
+const activePlay = { commandId: 'generation-1', roomId: 'room-1', itemId: 'item-1', videoId: 'dQw4w9WgXcQ', position: 12, pitchSemitones: 0 };
 const config = { baseUrl: 'http://127.0.0.1:3010', token: 'token' };
 const response = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
@@ -19,9 +20,7 @@ describe('background lifecycle', () => {
     it('opens a join screen immediately when configured but no dedicated player tab exists', async () => {
         const browser = browserApi();
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         try {
             const background = await startBackground(browser);
             await background.poll();
@@ -34,9 +33,7 @@ describe('background lifecycle', () => {
     it('does not adopt an arbitrary YouTube tab without stored ownership or a karaoke marker', async () => {
         const browser = browserApi({ tabs: { query: vi.fn().mockResolvedValue([{ id: 66, windowId: 10, url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }]), get: vi.fn(), create: vi.fn().mockResolvedValue({ id: 55, windowId: 9 }), update: vi.fn(), sendMessage: vi.fn(), onRemoved: { addListener: vi.fn() } } });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         try {
             const background = await startBackground(browser);
             await background.poll();
@@ -52,9 +49,7 @@ describe('background lifecycle', () => {
             storage: { local: { get: vi.fn().mockResolvedValue({ ...config, playerTabId: 66 }), set: vi.fn() }, onChanged: { addListener: vi.fn() } },
         });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         try {
             const background = await startBackground(browser);
             await background.poll();
@@ -64,20 +59,16 @@ describe('background lifecycle', () => {
         } finally { globalThis.fetch = originalFetch; }
     });
 
-    it('reconciles the latest active status at startup instead of replaying historical commands', async () => {
+    it('loads the current song at startup, paused and at the right volume', async () => {
         const browser = browserApi();
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 9, activeCommand: activePlay, desiredPaused: true, playback: { volume: .4 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 9 }));
+        globalThis.fetch = vi.fn(async () => response(desired({ play: activePlay, paused: true, volume: .4 })));
         try {
             const background = await startBackground(browser);
             await background.poll();
             const url = browser.tabs.create.mock.calls.at(-1)?.[0].url ?? browser.tabs.update.mock.calls.at(-1)?.[1].url;
             expect(new URL(url).searchParams.get('v')).toBe(activePlay.videoId);
             expect(background.state).toMatchObject({ commandId: activePlay.commandId, itemId: activePlay.itemId, desiredPaused: true, volume: .4 });
-            expect(globalThis.fetch).toHaveBeenCalledWith(expect.stringContaining('/status'), expect.anything());
-            expect(browser.storage.local.set).toHaveBeenCalledWith(expect.objectContaining({ commandCursor: 9, controllerInstanceId: 'instance-1' }));
             background.stop();
         } finally { globalThis.fetch = originalFetch; }
     });
@@ -88,9 +79,7 @@ describe('background lifecycle', () => {
             storage: { local: { get: vi.fn().mockResolvedValue({ ...config, playerTabId: 66 }), set: vi.fn() }, onChanged: { addListener: vi.fn() } },
         });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 9, activeCommand: activePlay, desiredPaused: true, playback: { volume: .2 } })
-            : String(url).endsWith('/events') ? new Response(null, { status: 204 }) : response({ instanceId: 'instance-1', command: null, sequence: 9 }));
+        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/events') ? new Response(null, { status: 204 }) : response(desired({ play: activePlay, paused: true, volume: .2 })));
         try {
             const background = await startBackground(browser);
             await background.poll();
@@ -108,9 +97,7 @@ describe('background lifecycle', () => {
             tabs: { query: vi.fn().mockResolvedValue([]), get: vi.fn(), create: vi.fn().mockResolvedValue({ id: 72, windowId: 12 }), update: vi.fn(), sendMessage: vi.fn(), onRemoved: { addListener: vi.fn() } },
         });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         try {
             const background = await startBackground(browser);
             const result = await listeners[0]({ type: 'startSession', config: { ...config, token: 'new-token' } });
@@ -128,9 +115,7 @@ describe('background lifecycle', () => {
             storage: { local: { get: vi.fn().mockResolvedValue({ ...config, playerTabId: 66 }), set: vi.fn() }, onChanged: { addListener: vi.fn() } },
         });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         try {
             const background = await startBackground(browser);
             const result = await listeners[0]({ type: 'startSession', config });
@@ -147,9 +132,7 @@ describe('background lifecycle', () => {
             runtime: { getURL: vi.fn((path: string) => `moz-extension://test/${path}`), sendMessage: vi.fn(), onMessage: { addListener: (listener: (message: unknown) => unknown) => listeners.push(listener) } },
         });
         const originalFetch = globalThis.fetch;
-        globalThis.fetch = vi.fn(async (url) => String(url).endsWith('/status')
-            ? response({ instanceId: 'instance-1', sequence: 0, activeCommand: null, desiredPaused: false, playback: { volume: .75 } })
-            : response({ instanceId: 'instance-1', command: null, sequence: 0 }));
+        globalThis.fetch = vi.fn(async () => response(desired()));
         const timers = vi.spyOn(globalThis, 'setInterval');
         try {
             const background = await startBackground(browser);

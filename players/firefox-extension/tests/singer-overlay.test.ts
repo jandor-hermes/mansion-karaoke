@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_OVERLAY_SETTINGS, parseOverlaySettings } from '../src/config';
-import { singerLabel, upNextVisible, type OverlayInfo } from '../src/singer-overlay';
+import { EDGE_OFFSET, JOIN_QR_WIDTH } from '../src/join-qr';
+import { singerLabel, updateSingerOverlay, upNextVisible, type OverlayInfo } from '../src/singer-overlay';
 
 const info = (overrides: Partial<OverlayInfo> = {}): OverlayInfo => ({
     current: { title: 'Song A', requestedBy: 'Sarah' },
@@ -38,6 +39,27 @@ describe('up next visibility', () => {
     it('never shows without a next item or label', () => {
         expect(upNextVisible(info({ next: null }), DEFAULT_OVERLAY_SETTINGS)).toBe(false);
         expect(upNextVisible(info({ next: {} }), { ...DEFAULT_OVERLAY_SETTINGS, upNextAlways: true })).toBe(false);
+    });
+});
+
+describe('overlay layout', () => {
+    it('sits top-left in viewport-relative sizes, leaving the join QR corner free', () => {
+        const nowSinging: any = { style: {} };
+        const upNext: any = { style: {} };
+        const player: any = {};
+        const host: any = { style: {}, parentElement: player, querySelector: (selector: string) => selector === '#karaoke-now-singing' ? nowSinging : upNext };
+        player.appendChild = () => {};
+        const documentLike: any = { querySelector: () => player, getElementById: () => host };
+
+        updateSingerOverlay(documentLike, info(), DEFAULT_OVERLAY_SETTINGS);
+
+        expect(host.style.cssText).toContain(`top:${EDGE_OFFSET};left:${EDGE_OFFSET};right:calc(${EDGE_OFFSET} * 2 + ${JOIN_QR_WIDTH});`);
+        expect(host.style.cssText).not.toContain('bottom:');
+        for (const chip of [nowSinging, upNext]) {
+            expect(chip.style.cssText).toContain('clamp(18px,3.33vh,96px)');
+            expect(chip.style.cssText).toContain('max-width:100%');
+            expect(chip.style.cssText).toContain('text-overflow:ellipsis');
+        }
     });
 });
 

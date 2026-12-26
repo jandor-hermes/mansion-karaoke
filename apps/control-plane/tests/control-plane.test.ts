@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { connect } from 'node:net';
 import { createControlPlane, type ControlPlane } from '../src/index.js';
+import { MAX_QUEUE } from '../src/party.js';
 
 const videoIds: Record<string, string> = {
     first: 'dQw4w9WgXcQ', second: 'M7lc1UVf-VE', third: '9bZkp7q19f0', fourth: 'kJQP7kiw5Fk',
@@ -9,7 +11,7 @@ const canonicalVideoId = (value: string) => videoIds[value] ?? value;
 const item = (videoId: string, itemId = `item-${videoId}`) => ({ videoId: canonicalVideoId(videoId), itemId, pitchSemitones: 0 });
 // /status and queue-mutation responses now carry the Auto-KJ placement field.
 const queued = (name: string, placement: 'auto' | 'manual' = 'auto') => ({ ...item(name), placement });
-let planes: ControlPlane[] = [];
+const planes: ControlPlane[] = [];
 afterEach(async () => { await Promise.all(planes.splice(0).map((plane) => plane.close())); });
 
 async function start() {
@@ -28,10 +30,13 @@ async function request(plane: ControlPlane, path: string, init: RequestInit = {}
 
 async function json(response: Response) { return response.json() as Promise<any>; }
 
+/** What the player is told to do. */
+const player = async (plane: ControlPlane) => json(await request(plane, '/player'));
+
 describe('local control-plane vertical slice', () => {
     it('allows the extension preflight and returns CORS headers', async () => {
         const plane = await start();
-        const response = await fetch(`${plane.url}/command?after=0`, {
+        const response = await fetch(`${plane.url}/player`, {
             method: 'OPTIONS',
             headers: {
                 Origin: 'moz-extension://local-karaoke-player',
@@ -56,24 +61,22 @@ describe('local control-plane vertical slice', () => {
         expect((await fetch(`${plane.url}/join-info`)).status).toBe(401);
     });
 
-    it('enqueues two videos and emits an idempotent play-next command', async () => {
+    it('enqueues two videos and gives the player the first one', async () => {
         const plane = await start();
         const first = await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
         expect(first.status).toBe(201);
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('second')) });
 
-        const poll = await request(plane, '/command?after=0');
-        const firstPoll = await json(poll);
-        expect(firstPoll.command.type).toBe('play');
-        expect(firstPoll.command.videoId).toBe(videoIds.first);
-        expect(firstPoll.sequence).toBe(1);
+        const { play } = await player(plane);
+        expect(play.videoId).toBe(videoIds.first);
 
         const duplicate = await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
         expect(duplicate.status).toBe(200);
         expect((await json(await request(plane, '/status'))).queue).toHaveLength(1);
+        expect((await player(plane)).play).toEqual(play);
     });
 
-    it('retains search metadata in queue state without adding it to playback commands', async () => {
+    it('retains search metadata in queue state without adding it to the song the player loads', async () => {
         const plane = await start();
         const rich = {
             ...item('first'),
@@ -87,8 +90,8 @@ describe('local control-plane vertical slice', () => {
         expect((await request(plane, '/queue', { method: 'POST', body: JSON.stringify(requestItem) })).status).toBe(201);
         const status = await json(await request(plane, '/status'));
         expect(status.current).toEqual({ ...rich, placement: 'auto' });
-        const play = (await json(await request(plane, '/command?after=0'))).command;
-        expect(play).toMatchObject({ type: 'play', itemId: rich.itemId, videoId: rich.videoId });
+        const { play } = await player(plane);
+        expect(play).toMatchObject({ itemId: rich.itemId, videoId: rich.videoId });
         expect(play).not.toHaveProperty('title');
         expect(play).not.toHaveProperty('channel');
         expect(play).not.toHaveProperty('duration');
@@ -108,18 +111,54 @@ describe('local control-plane vertical slice', () => {
         expect((await json(await request(plane, '/status'))).current).toBeNull();
     });
 
+    it('rejects oversized song details', async () => {
+        const plane = await start();
+        const limits = { title: 500, channel: 500, duration: 50, thumbnail: 1000, requestedBy: 100 };
+        for (const [field, limit] of Object.entries(limits)) {
+            const add = (length: number) => request(plane, '/queue', {
+                method: 'POST',
+                body: JSON.stringify({ ...item('first', `item-${field}-${length}`), [field]: 'x'.repeat(length) }),
+            });
+            expect((await add(limit)).status, field).toBe(201);
+            expect((await add(limit + 1)).status, field).toBe(400);
+        }
+    });
+
+    it('refuses a request body over 64 KB and keeps serving', async () => {
+        const plane = await start();
+        const body = JSON.stringify({ ...item('first'), title: 'x'.repeat(64 * 1024) });
+        const declared = await request(plane, '/queue', { method: 'POST', body });
+        expect(declared.status).toBe(413);
+
+        // A stream has no declared length.
+        const stream = new Blob([body]).stream();
+        const streamed = await request(plane, '/queue', { method: 'POST', body: stream, duplex: 'half' } as RequestInit);
+        expect(streamed.status).toBe(413);
+        expect((await json(await request(plane, '/status'))).current).toBeNull();
+    });
+
+    it('answers 409 when the queue is full', async () => {
+        const plane = await start();
+        const add = (id: number, path = '/queue') => request(plane, path, { method: 'POST', body: JSON.stringify(item('first', `item-${id}`)) });
+        for (let id = 0; id <= MAX_QUEUE; id++) expect((await add(id)).status).toBe(201);
+        expect((await add(999)).status).toBe(409);
+        expect((await add(999, '/queue/next')).status).toBe(409);
+        // A retry of a song that did get in still succeeds.
+        expect((await add(MAX_QUEUE)).status).toBe(200);
+        await request(plane, '/control/skip', { method: 'POST' });
+        expect((await add(999)).status).toBe(201);
+    });
+
     it('advances on ended, then skip advances to the next queued item', async () => {
         const plane = await start();
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('second')) });
-        const play = await json(await request(plane, '/command?after=0'));
-        const ended = await request(plane, '/events', { method: 'POST', body: JSON.stringify({ type: 'ended', commandId: play.command.commandId, roomId: 'room-1', sequence: 1, timestamp: 2, itemId: 'item-first', videoId: videoIds.first }) });
+        const { play } = await player(plane);
+        const ended = await request(plane, '/events', { method: 'POST', body: JSON.stringify({ type: 'ended', commandId: play.commandId, roomId: 'room-1', sequence: 1, timestamp: 2, itemId: 'item-first', videoId: videoIds.first }) });
         expect(ended.status).toBe(204);
-        const next = await json(await request(plane, `/command?after=${play.sequence}`));
-        expect(next.command.videoId).toBe(videoIds.second);
+        expect((await player(plane)).play.videoId).toBe(videoIds.second);
         await request(plane, '/control/skip', { method: 'POST' });
-        const skipped = await json(await request(plane, `/command?after=${next.sequence}`));
-        expect(skipped.command.type).toBe('skip');
+        expect((await player(plane)).play).toBeNull();
         expect((await json(await request(plane, '/status'))).current).toBeNull();
     });
 
@@ -127,21 +166,38 @@ describe('local control-plane vertical slice', () => {
         const plane = await start();
         expect((await fetch(`${plane.url}/status`)).status).toBe(401);
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
-        for (const action of ['pause', 'resume']) expect((await request(plane, `/control/${action}`, { method: 'POST' })).status).toBe(204);
+        const before = await player(plane);
+        expect(before).toMatchObject({ paused: false, pauseRequests: 0, fullscreenRequests: 0, volume: .75 });
+        expect((await request(plane, '/control/pause', { method: 'POST' })).status).toBe(204);
+        expect(await player(plane)).toMatchObject({ paused: true, pauseRequests: 1 });
+        // Resume counts even when playback should already be running: it retries blocked playback.
+        for (const pauseRequests of [2, 3]) {
+            expect((await request(plane, '/control/resume', { method: 'POST' })).status).toBe(204);
+            expect(await player(plane)).toMatchObject({ paused: false, pauseRequests });
+        }
         expect((await request(plane, '/control/volume', { method: 'POST', body: JSON.stringify({ volume: 0.4 }) })).status).toBe(204);
         expect((await request(plane, '/control/fullscreen', { method: 'POST' })).status).toBe(204);
-        const commands = [];
-        let after = 0;
-        for (;;) { const result = await json(await request(plane, `/command?after=${after}`)); if (!result.command) break; commands.push(result.command.type); after = result.sequence; }
-        expect(commands).toEqual(['play', 'pause', 'resume', 'setVolume', 'fullscreen']);
+        expect(await player(plane)).toEqual({ ...before, pauseRequests: 3, fullscreenRequests: 1, volume: .4 });
     });
 
-    it('recovers polling after a provider restart without duplicating queue items', async () => {
+    it('rejects a bad volume and keeps the old one', async () => {
+        const plane = await start();
+        for (const volume of [-.1, 1.1, '0.5', null, undefined]) expect((await request(plane, '/control/volume', { method: 'POST', body: JSON.stringify({ volume }) })).status, String(volume)).toBe(400);
+        expect((await player(plane)).volume).toBe(.75);
+    });
+
+    it('does not carry a pause over to the next song', async () => {
         const plane = await start();
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
-        const first = await json(await request(plane, '/command?after=0'));
-        const replay = await json(await request(plane, `/command?after=${first.sequence}`));
-        expect(replay.command).toBeNull();
+        await request(plane, '/control/pause', { method: 'POST' });
+        await request(plane, '/queue/play-now', { method: 'POST', body: JSON.stringify(item('now')) });
+        expect((await player(plane)).paused).toBe(false);
+    });
+
+    it('answers every poll the same until something changes', async () => {
+        const plane = await start();
+        await request(plane, '/queue', { method: 'POST', body: JSON.stringify(item('first')) });
+        expect(await player(plane)).toEqual(await player(plane));
         const status = await json(await request(plane, '/status'));
         expect(status.current.videoId).toBe(videoIds.first);
         expect(status.queue).toEqual([]);
@@ -169,8 +225,7 @@ describe('phone song actions', () => {
 
         expect(response.status).toBe(201);
         expect(await json(response)).toMatchObject({ current: nextItem, queue: [] });
-        const play = await json(await request(plane, '/command?after=0'));
-        expect(play.command).toMatchObject({ type: 'play', itemId: nextItem.itemId, videoId: nextItem.videoId });
+        expect((await player(plane)).play).toMatchObject({ itemId: nextItem.itemId, videoId: nextItem.videoId });
     });
     it('replaces the current song now without changing the waiting queue', async () => {
         const plane = await start();
@@ -182,24 +237,23 @@ describe('phone song actions', () => {
 
         expect(response.status).toBe(201);
         expect(await json(response)).toMatchObject({ current: nowItem, queue: [item('second')] });
-        const interrupt = await json(await request(plane, '/command?after=1'));
-        expect(interrupt.command).toMatchObject({ type: 'skip' });
-        const nextCommand = await json(await request(plane, `/command?after=${interrupt.sequence}`));
-        expect(nextCommand.command).toMatchObject({ type: 'play', itemId: nowItem.itemId, videoId: nowItem.videoId });
-        expect(nextCommand.command).not.toHaveProperty('title');
+        const { play } = await player(plane);
+        expect(play).toMatchObject({ itemId: nowItem.itemId, videoId: nowItem.videoId });
+        expect(play).not.toHaveProperty('title');
     });
     it('treats duplicate item IDs as idempotent for immediate actions', async () => {
         const plane = await start();
         const first = { ...item('first'), title: 'Original' };
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(first) });
 
+        const before = await player(plane);
         const playNext = await request(plane, '/queue/next', { method: 'POST', body: JSON.stringify({ ...first, title: 'Changed' }) });
         const playNow = await request(plane, '/queue/play-now', { method: 'POST', body: JSON.stringify({ ...first, title: 'Changed Again' }) });
 
         expect(playNext.status).toBe(200);
         expect(playNow.status).toBe(200);
         expect(await json(playNow)).toMatchObject({ current: first, queue: [] });
-        expect((await json(await request(plane, '/command?after=1'))).command).toBeNull();
+        expect(await player(plane)).toEqual(before);
     });
 });
 
@@ -245,8 +299,8 @@ describe('queue history and direct selection', () => {
         const second = { ...item('second'), title: 'Second Song' };
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(first) });
         await request(plane, '/queue', { method: 'POST', body: JSON.stringify(second) });
-        const active = await json(await request(plane, '/command?after=0'));
-        await request(plane, '/events', { method: 'POST', body: JSON.stringify({ type: 'ended', commandId: active.command.commandId, roomId: 'room-1', sequence: 1, timestamp: 2, itemId: first.itemId, videoId: first.videoId }) });
+        const { play } = await player(plane);
+        await request(plane, '/events', { method: 'POST', body: JSON.stringify({ type: 'ended', commandId: play.commandId, roomId: 'room-1', sequence: 1, timestamp: 2, itemId: first.itemId, videoId: first.videoId }) });
         await request(plane, '/control/skip', { method: 'POST' });
 
         const status = await json(await request(plane, '/status'));
@@ -269,10 +323,7 @@ describe('queue history and direct selection', () => {
         expect(body.queue).toEqual([queued('second'), queued('fourth')]);
         expect(body.history[0]).toMatchObject({ ...item('first'), reason: 'replaced' });
 
-        const interrupt = await json(await request(plane, '/command?after=1'));
-        expect(interrupt.command.type).toBe('skip');
-        const play = await json(await request(plane, `/command?after=${interrupt.sequence}`));
-        expect(play.command).toMatchObject({ type: 'play', itemId: 'item-third', videoId: videoIds.third });
+        expect((await player(plane)).play).toMatchObject({ itemId: 'item-third', videoId: videoIds.third });
     });
 
     it('rejects direct play for an unknown or currently playing item', async () => {
@@ -383,4 +434,16 @@ describe('queue removal and reordering', () => {
         expect((await request(plane, '/queue/move', { method: 'POST', body: JSON.stringify({ position: 0 }) })).status).toBe(400);
         expect((await request(plane, '/queue/move', { method: 'POST', body: JSON.stringify({ itemId: 'x', position: 'zero' }) })).status).toBe(400);
     });
+});
+
+it('survives an unauthenticated request with a malformed URL', async () => {
+    const plane = await start();
+    const answer = await new Promise<string>((resolve, reject) => {
+        const socket = connect(Number(new URL(plane.url).port), '127.0.0.1', () => socket.write('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'));
+        let data = '';
+        socket.setTimeout(1000, () => socket.destroy(new Error('no answer')));
+        socket.on('data', (chunk) => { data += chunk; }).on('end', () => resolve(data)).on('error', reject);
+    });
+    expect(answer).toMatch(/^HTTP\/1\.1 400 /);
+    expect((await request(plane, '/status')).status).toBe(200);
 });
