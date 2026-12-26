@@ -1,8 +1,8 @@
 /**
  * Auto-KJ — singer-turn scheduler (pure functions, no clock dependency).
  *
- * The queue stays a linear list for display and playback; placement is
- * calculated from per-singer turns. See AUTO-KJ-PLAN.md for the behavior
+ * The queue is stored as a linear list; placement is calculated from
+ * per-singer turns, and `playOrder` gives the order it is shown and played in. See AUTO-KJ-PLAN.md for the behavior
  * contract and the verification cases mirrored in tests/auto-kj.test.ts.
  */
 

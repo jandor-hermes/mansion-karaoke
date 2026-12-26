@@ -63,8 +63,9 @@ identity later without changing the scheduler.
 
 ## Scheduler model
 
-The queue remains a linear list for display and playback, but placement is
-calculated from **per-singer turns**.
+The queue is stored as a linear list, and placement in it is calculated from
+**per-singer turns**. Guests see it in playback order, which can differ from the
+stored order because of the playback safety guard below.
 
 For each queued item, calculate its `turnDepth`: its 1-based position among
 that singer's pending songs. A singer's first pending song is depth 1, their
@@ -92,9 +93,9 @@ the fair-key position rather than rejecting the enqueue.
 Adding a song does **not** re-sort the existing queue. The server evaluates all
 possible insertion gaps behind the up-next song, rejects same-singer adjacency gaps
 when alternatives exist, and chooses the gap closest to the ideal singer-turn
-ordering. Existing items retain their relative order.
+ordering. Existing items retain their relative stored order.
 
-That preserves a stable phone display while giving every new song a good
+That keeps the phone display mostly stable while giving every new song a good
 default position.
 
 ### Playback safety guard
@@ -135,8 +136,8 @@ reset with it. No misleading partial reconstruction from history is needed.
 - `POST /queue`: use Auto-KJ and return `{ item, position, placement: 'auto' }`.
 - `POST /queue/next`: explicit override; insert at front and mark manual.
 - `POST /queue/play`: explicit override; unchanged.
-- `POST /queue/move`: move to requested position and mark the moved item
-  manual. A future optional "Return to rotation" action can clear this.
+- `POST /queue/move`: move to the requested position in playback order and
+  mark the moved item manual. A future optional "Return to rotation" action can clear this.
 - Normal ended/skip advancement: apply the playback safety guard before
   issuing the next play command.
 
@@ -153,8 +154,8 @@ Guests cannot change it.
 - Off: ordinary Add appends to the end of the queue. ▲/▼, Play next, and Play
   now retain their existing behavior.
 - On: future ordinary additions use Auto-KJ placement.
-- Changing the setting affects **future additions only**. It never reshuffles
-  the visible queue or changes the next song already waiting.
+- Changing the setting never reshuffles the stored queue. It does switch the
+  playback safety guard on or off, so the shown order and next song can change.
 - Persist the host's runtime choice across controller restarts. Once the host
   changes it, that persisted choice wins over the environment startup default.
 - Show the current mode beside the queue explanation so placement behavior is

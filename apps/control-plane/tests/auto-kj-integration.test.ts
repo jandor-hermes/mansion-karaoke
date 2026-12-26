@@ -224,3 +224,54 @@ describe('upcoming songs', () => {
         expect(played).toEqual(predicted);
     });
 });
+
+describe('playback order when it differs from insertion order', () => {
+    const add = async (plane: ControlPlane, name: string, requestedBy: string) => json(await request(plane, '/queue', { method: 'POST', body: JSON.stringify(song(name, requestedBy)) }));
+    const skip = (plane: ControlPlane) => request(plane, '/control/skip', { method: 'POST', body: '{}' });
+    const status = async (plane: ControlPlane) => json(await request(plane, '/status'));
+    const ids = (entries: any[]) => entries.map((entry) => entry.itemId);
+
+    /** Leaves Bea singing, with Bea's second song stored ahead of Ann's but due after it. */
+    async function differingOrders() {
+        const plane = await start();
+        for (const [name, who] of [['c1', 'Cat'], ['a1', 'Ann'], ['b1', 'Bea'], ['b2', 'Bea'], ['a2', 'Ann']]) await add(plane, name, who);
+        await skip(plane);
+        await skip(plane);
+        expect((await status(plane)).current.itemId).toBe('item-b1');
+        return plane;
+    }
+
+    it('shows the queue and the TV overlay in playback order', async () => {
+        const plane = await differingOrders();
+        const { queue, upcoming } = await status(plane);
+        expect(ids(queue)).toEqual(['item-a2', 'item-b2']);
+        expect(ids(upcoming)).toEqual(ids(queue));
+        const { overlay } = await json(await request(plane, '/player'));
+        expect(overlay.next.requestedBy).toBe('Ann');
+        await skip(plane);
+        expect((await status(plane)).current.requestedBy).toBe('Ann');
+    });
+
+    it.each([
+        { direction: 'down', itemId: 'item-a2', position: 1 },
+        { direction: 'up', itemId: 'item-b2', position: 0 },
+    ])('moves a song $direction to the requested place in the shown queue', async ({ itemId, position }) => {
+        const plane = await differingOrders();
+        expect(ids((await status(plane)).queue)).toEqual(['item-a2', 'item-b2']);
+        const moved = await json(await request(plane, '/queue/move', { method: 'POST', body: JSON.stringify({ itemId, position }) }));
+        expect(ids(moved.queue)).toEqual(['item-b2', 'item-a2']);
+        for (const expected of ids(moved.queue)) {
+            await skip(plane);
+            expect((await status(plane)).current.itemId).toBe(expected);
+        }
+    });
+
+    it('returns the place a new song has in the shown queue', async () => {
+        const plane = await start();
+        for (const [name, who] of [['b1', 'Bea'], ['a1', 'Ann'], ['c1', 'Cat'], ['c2', 'Cat']]) await add(plane, name, who);
+        const added = await add(plane, 'a2', 'Ann');
+        // It is stored fourth, but plays third.
+        expect(added.position).toBe(2);
+        expect(ids((await status(plane)).queue).indexOf('item-a2')).toBe(2);
+    });
+});

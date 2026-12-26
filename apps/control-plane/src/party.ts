@@ -134,10 +134,11 @@ export class Party {
         if (playing) {
             this.start(entry);
         } else {
-            position = this.autoKjEnabled
+            const index = this.autoKjEnabled
                 ? chooseInsertionIndex(entry, this.queue, this.singers, this.currentSinger())
                 : this.queue.length;
-            this.queue.splice(position, 0, entry);
+            this.queue.splice(index, 0, entry);
+            position = this.inPlayOrder().indexOf(entry);
         }
         return { item: serialize(entry), position, placement: entry.placement, playing };
     }
@@ -178,11 +179,15 @@ export class Party {
         this.queue.splice(this.indexInQueue(itemId), 1);
     }
 
+    /** Moves a waiting song to `position`, counted in playback order. */
     move(itemId: string, position: number): void {
         if (this.isCurrent(itemId)) {
             throw new PartyError('conflict', 'cannot move the currently playing item');
         }
-        const [entry] = this.queue.splice(this.indexInQueue(itemId), 1);
+        const entry = this.queue[this.indexInQueue(itemId)];
+        // Store the order the guest saw, so that `position` means the same thing here.
+        this.queue.splice(0, this.queue.length, ...this.inPlayOrder());
+        this.queue.splice(this.queue.indexOf(entry), 1);
         const target = Math.max(0, Math.min(this.queue.length, Math.trunc(position)));
         this.queue.splice(target, 0, entry);
         entry.placement = 'manual';
@@ -230,7 +235,7 @@ export class Party {
     songs() {
         return {
             current: this.current && serialize(this.current),
-            queue: this.queue.map(serialize),
+            queue: this.inPlayOrder().map(serialize),
             history: [...this.history],
         };
     }
@@ -261,8 +266,7 @@ export class Party {
     desiredPlayerState(): DesiredPlayerState {
         this.playback.lastSeen = this.now();
         const { state, volume } = this.playback;
-        const nextId = this.upcoming()[0]?.itemId;
-        const next = this.queue.find((entry) => entry.itemId === nextId);
+        const [next] = this.inPlayOrder();
         return {
             instanceId: this.instanceId,
             play: this.activePlay,
@@ -483,15 +487,19 @@ export class Party {
         return this.current?.singerKey ?? null;
     }
 
-    /** Waiting songs in the order they will play, with the estimated wait for each. */
+    /** Waiting songs in the order they will play, which is the order everyone is shown. */
+    private inPlayOrder(): readonly Entry[] {
+        return this.autoKjEnabled ? playOrder(this.queue, this.currentSinger()) : this.queue;
+    }
+
+    /** The estimated wait for each waiting song. */
     private upcoming() {
-        const order = this.autoKjEnabled ? playOrder(this.queue, this.currentSinger()) : this.queue;
         const { seconds, at } = this.progress;
         const elapsed = seconds + (at === null ? 0 : (this.now() - at) / 1000);
         let startsInSeconds = this.current
             ? Math.max(0, songSeconds(this.current.song.duration) - elapsed)
             : 0;
-        return order.map(({ itemId, song }) => {
+        return this.inPlayOrder().map(({ itemId, song }) => {
             const wait = { itemId, startsInSeconds: Math.round(startsInSeconds) };
             startsInSeconds += songSeconds(song.duration);
             return wait;

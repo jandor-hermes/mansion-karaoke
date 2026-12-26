@@ -47,17 +47,17 @@ Request bodies over 64 KB are refused with `413`.
 - `POST /queue` — enqueue a song; accepts `{ "itemId": "song-1", "videoId": "YouTubeId", "title": "optional", "channel": "optional", "duration": "optional", "thumbnail": "optional", "requestedBy": "optional display name" }` (duplicate item IDs are idempotent). Returns `400` if a text field is too long and `409` when 200 songs are waiting
 - `POST /queue/next` — put a song at the front of the waiting queue; starts immediately when idle. Has the same limits as `POST /queue`
 - `POST /queue/play-now` — interrupt and play a new song immediately while preserving the waiting queue
-- `POST /queue/play` — JSON `{ "itemId": "song-1" }`; play an existing queued item immediately while preserving the relative order of every other waiting item
+- `POST /queue/play` — JSON `{ "itemId": "song-1" }`; play an existing queued item immediately while preserving the stored order of every other waiting item
 - `POST /queue/clear` — clears all waiting items without interrupting the currently playing song or changing history
 - `GET /join-info` — authenticated endpoint for the TV extension; returns a LAN join URL whose fragment carries the shared party token for one-scan entry
 - `GET /status` includes newest-first `history` for ended, skipped, and replaced songs (up to 100 entries in memory)
 - `POST /queue/remove` — JSON `{ "itemId": "song-1" }`; removes a queued item and returns `{ "queue": [...] }`. Returns `409` for the currently playing item (skip instead) and `404` if the item is not queued.
-- `POST /queue/move` — JSON `{ "itemId": "song-1", "position": 0 }`; 0-based index within the remaining queue, invalid positions are clamped. Returns `400` for the currently playing item or an unknown itemId, plus the updated `{ "queue": [...] }` on success.
+- `POST /queue/move` — JSON `{ "itemId": "song-1", "position": 0 }`; 0-based index within the remaining queue as listed (playback order), invalid positions are clamped. Returns `400` for the currently playing item or an unknown itemId, plus the updated `{ "queue": [...] }` on success.
 - `GET /player` — what the player should be doing now: the song to play (`play`, or `null`), `paused`, `volume`, the songs for the TV overlay, and counters for requests that are not a state (`fullscreenRequests`, and `pauseRequests` so that pressing Resume again retries blocked playback). Schema: `desiredPlayerStateSchema` in `packages/playback-protocol`
 - `POST /events` — accepts schemas from `packages/playback-protocol` (an `ended` event for the current item advances the queue)
 - `POST /control/pause`, `/control/resume`, `/control/skip`
 - `POST /control/volume` — JSON `{ "volume": 0.0..1.0 }`
-- `GET /status` — current item, queued items, `upcoming` (queued items in real play order, with the estimated wait for each)
+- `GET /status` — current item, queued items in playback order, `upcoming` (the estimated wait for each queued item)
 - `POST /search` — JSON `{ "query": "karaoke", "continuation": "optional-token" }`; delegates to an injected search adapter. Without one, returns `503 { "error": "search_not_configured" }`.
 - `GET /suggest?q=...` — no-key YouTube autocomplete suggestions; authenticated like the other API routes.
 
