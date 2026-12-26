@@ -113,11 +113,12 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         }
         if (Math.abs(element.volume - target) > .001) element.volume = target;
     };
-    const report = (type: string, element: HTMLVideoElement, extra: { nearEnd?: boolean; code?: string; message?: string } = {}) => {
+    /** `element` is null for an unavailable video, whose page may have no player at all. */
+    const report = (type: string, element: HTMLVideoElement | null, extra: { nearEnd?: boolean; code?: string; message?: string } = {}) => {
         if (!session || loading || element !== video() || !matching() || adShowing()) return;
         if (type === 'playing') armed = true;
-        if (type === 'ended' && (!armed || (!element.ended && !extra.nearEnd))) return;
-        send({ ...session, type, position: element.currentTime, ...(type === 'error' ? classifyYouTubeError(document, element) : {}), ...extra });
+        if (type === 'ended' && (!armed || (!element?.ended && !extra.nearEnd))) return;
+        send({ ...session, type, position: element?.currentTime, ...(type === 'error' && element ? classifyYouTubeError(document, element) : {}), ...extra });
         if (type === 'ended') {
             armed = false; retired = true;
             void retirePitchExperiment().catch(error => console.warn('[karaoke-player] pitch bypass on end failed', error));
@@ -161,11 +162,10 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         if (checksLeft === 0) return;
         playabilityTimer = setTimeout(() => {
             if (session !== active || armed || retired) return;
-            const element = video();
-            const reason = matching() ? requestUnplayableReason(bridgeNode, channel, active.videoId) : null;
-            if (element && reason && reason === previous) {
+            const reason = matching() && !adShowing() ? requestUnplayableReason(bridgeNode, channel, active.videoId) : null;
+            if (reason && reason === previous) {
                 debug('content unplayable', { commandId: active.commandId, videoId: active.videoId, reason });
-                report('error', element, { code: 'UNPLAYABLE', message: reason });
+                report('error', video(), { code: 'UNPLAYABLE', message: reason });
                 return;
             }
             watchPlayability(active, checksLeft - 1, reason);

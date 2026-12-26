@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { installYouTubeContentScript } from '../src/content';
 import { serveBridge } from '../src/bridge';
+import { enrichContentEvent } from '../src/events';
 import { normalizedVolume, serveTrackLoudness } from '../src/loudness';
 import { serveUnplayableReason } from '../src/playability';
 const identity = { commandId: 'play-1', roomId: 'r', itemId: 'one', videoId: 'dQw4w9WgXcQ', position: 0, presentation: true };
@@ -229,6 +230,37 @@ it.each([[false, 1], [true, 0]])('reports an unavailable video once unless it is
   const reported = send.mock.calls.filter(([event]) => event.type === 'error').map(([event]) => event);
   expect(reported).toHaveLength(errors);
   if (errors) expect(reported[0]).toMatchObject({ commandId: identity.commandId, itemId: identity.itemId, code: 'UNPLAYABLE', message: 'This video is unavailable' });
+ } finally { vi.useRealTimers(); }
+});
+it.each([
+ ['is still current', 1, () => {}],
+ ['was skipped', 0, ({ message }: ReturnType<typeof setup>) => message({ type: 'skip' })],
+ ['is no longer the one in the address bar', 0, () => { Object.assign(location, { href: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' }); }],
+])('reports an unavailable video without a media element only if it %s', async (_case, errors, change) => {
+ vi.useFakeTimers();
+ try {
+  const page = setup({ readyState: 0 });
+  page.document.querySelector.mockReturnValue(null);
+  const bridge = page.createdNodes.find(n => n.id.startsWith('karaoke-bridge-'))!;
+  serveUnplayableReason(bridge, bridge.id.slice('karaoke-bridge-'.length), () => ({ response: { playabilityStatus: { status: 'ERROR', reason: 'Unavailable' } }, videoId: undefined }));
+  await vi.advanceTimersByTimeAsync(1_500);
+  await change(page);
+  await vi.advanceTimersByTimeAsync(30_000);
+  const reported = page.send.mock.calls.map(([event]) => event);
+  expect(reported).toHaveLength(errors);
+  if (errors) expect(enrichContentEvent(reported[0], identity, 0, 1)).toMatchObject({ type: 'error', code: 'UNPLAYABLE', message: 'Unavailable', commandId: identity.commandId });
+ } finally { vi.useRealTimers(); }
+});
+it('waits for an ad to finish before reporting an unavailable video', async () => {
+ vi.useFakeTimers();
+ try {
+  const { send, createdNodes, ad } = setup({ readyState: 0 });
+  const bridge = createdNodes.find(n => n.id.startsWith('karaoke-bridge-'))!;
+  serveUnplayableReason(bridge, bridge.id.slice('karaoke-bridge-'.length), () => ({ response: { playabilityStatus: { status: 'ERROR', reason: 'Unavailable' } }, videoId: undefined }));
+  ad(true); await vi.advanceTimersByTimeAsync(5_000);
+  expect(send).not.toHaveBeenCalled();
+  ad(false); await vi.advanceTimersByTimeAsync(5_000);
+  expect(send.mock.calls.map(([event]) => event.code)).toEqual(['UNPLAYABLE']);
  } finally { vi.useRealTimers(); }
 });
 // The tests above install the script themselves, so only this one notices if it stops doing that by itself.
