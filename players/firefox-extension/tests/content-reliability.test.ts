@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { installYouTubeContentScript } from '../src/content';
+import { serveBridge } from '../src/bridge';
 import { normalizedVolume, serveTrackLoudness } from '../src/loudness';
 import { serveUnplayableReason } from '../src/playability';
 const identity = { commandId: 'play-1', roomId: 'r', itemId: 'one', videoId: 'dQw4w9WgXcQ', position: 0, presentation: true };
@@ -111,6 +112,15 @@ it('skip pauses media, retires events and suppresses YouTube continuation', asyn
  element.dispatchEvent(new Event('playing')); expect(element.pause).toHaveBeenCalledTimes(2);
  element.ended=true; element.dispatchEvent(new Event('ended')); expect(send).not.toHaveBeenCalled();
  expect(await message({type:'inspectPlayback'})).toBeNull();
+});
+it('does not confirm pause or stop in a page that failed to load the song and is being replaced', async () => {
+ const { element, message, createdNodes }=setup();
+ const bridge=createdNodes.find(n=>n.id.startsWith('karaoke-bridge-'))!, channel=bridge.id.slice('karaoke-bridge-'.length);
+ serveBridge(bridge,channel,'Load',({videoId})=>({ok:false,videoId,fullscreenRetained:false,error:'not verified'}));
+ await message({...identity,type:'loadVideo',itemId:'two',commandId:'play-2'});
+ await expect(message({type:'pause'})).rejects.toThrow('No song is loaded');
+ await expect(message({type:'skip'})).rejects.toThrow('being replaced');
+ expect(element.pause).toHaveBeenCalledTimes(2);
 });
 it('persists pause and volume in the token-free document bootstrap', async () => {
  const { element, message }=setup();

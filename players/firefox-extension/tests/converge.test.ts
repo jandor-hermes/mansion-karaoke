@@ -101,6 +101,44 @@ it.each([
     expect(events).toEqual([]);
 });
 
+const unreachable = () => sendMessage.mockRejectedValueOnce(new Error('Receiving end does not exist'));
+
+it('retries pause after navigation', async () => {
+    await poll({ play: first });
+    unreachable();
+    await poll({ paused: true, pauseRequests: 1 });
+    expect(await poll()).toEqual([{ type: 'pause' }]);
+    expect(await poll()).toEqual([]);
+    expect(events).toEqual([]);
+});
+
+it('drops an undelivered pause when Resume or another song replaces it', async () => {
+    await poll({ play: first });
+    unreachable();
+    await poll({ paused: true, pauseRequests: 1 });
+    expect(await poll({ paused: false, pauseRequests: 2 })).toEqual([{ type: 'resume' }]);
+    unreachable();
+    await poll({ paused: true, pauseRequests: 3 });
+    expect(await poll({ play: second, paused: false })).toEqual([expect.objectContaining({ type: 'loadVideo', commandId: 'play-2', paused: false })]);
+    expect(await poll()).toEqual([]);
+});
+
+it('retries stop after skipping the last song', async () => {
+    await poll({ play: first });
+    unreachable();
+    await poll({ play: null });
+    expect(await poll()).toEqual([{ type: 'skip' }]);
+    expect(await poll()).toEqual([]);
+});
+
+it('drops an undelivered stop when another song starts', async () => {
+    await poll({ play: first });
+    unreachable();
+    await poll({ play: null });
+    expect(await poll({ play: second })).toEqual([expect.objectContaining({ type: 'loadVideo', commandId: 'play-2' })]);
+    expect(await poll()).toEqual([]);
+});
+
 it('takes over a tab that already plays the right song after the controller restarts', async () => {
     await poll({ play: first });
     sendMessage.mockResolvedValueOnce({ ...first, type: 'playing', position: 20 });

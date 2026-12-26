@@ -37,6 +37,8 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         history.replaceState(history.state, '', `/watch?v=${session.videoId}#karaoke=${encodeURIComponent(JSON.stringify(session))}`);
     };
     let armed = false, retired = false, joinUrl = '', loading = false;
+    /** A load failed here, so the background is opening the song in a new document. */
+    let leaving = false;
     let playAttempts = 0, playInFlight = false;
     let loadGeneration = 0;
     let playRetry: ReturnType<typeof setTimeout> | undefined;
@@ -315,6 +317,8 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
         if (message.type === 'skip') {
             session = null; armed = false; retired = true; element?.pause();
             await retirePitchExperiment().catch(error => console.warn('[karaoke-player] pitch bypass on skip failed', error));
+            // The next document would still play the song, so it has to get this too.
+            if (leaving) throw new Error('This page is being replaced');
             return;
         }
         const load = parseLoadVideoCommand(message);
@@ -322,7 +326,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
             const next = sessionFrom(message);
             if (!next) throw new Error('Missing playback identity');
             const generation = ++loadGeneration;
-            session = null; armed = false; loading = true; retired = false; playAttempts = 0;
+            session = null; armed = false; loading = true; leaving = true; retired = false; playAttempts = 0;
             if (playRetry !== undefined) { clearTimeout(playRetry); playRetry = undefined; }
             try {
                 await retirePitchExperiment().catch(error => console.warn('[karaoke-player] pitch bypass before load failed', error));
@@ -331,7 +335,7 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
                 debug('content load resolved', { commandId: next.commandId, videoId: next.videoId, ok: result.ok, mode: result.mode, error: result.error });
                 if (generation !== loadGeneration) return result;
                 if (result.ok) {
-                    session = next; loading = false;
+                    session = next; loading = false; leaving = false;
                     // Preserve a document bootstrap for extension reload, without any bearer token.
                     persistSession();
                     keepAwake();
@@ -354,7 +358,12 @@ export function installYouTubeContentScript(send: (event: unknown) => void = eve
             clickYouTubeFullscreenButton(document); present(); logPresentationDiagnostics(document); return;
         }
         if (!element) throw new Error('YouTube player is not ready');
-        if (message.type === 'pause') { if (session) { session.paused = true; persistSession(); } element.pause(); }
+        if (message.type === 'pause') {
+            element.pause();
+            // As for the volume below.
+            if (!session) throw new Error('No song is loaded');
+            session.paused = true; persistSession();
+        }
         if (message.type === 'resume') { if (session) { session.paused = false; persistSession(); } return element.play(); }
         if (message.type === 'setVolume' && typeof message.volume === 'number' && message.volume >= 0 && message.volume <= 1) {
             // The page being left has no song; the next one has to get this instead.

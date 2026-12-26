@@ -20,6 +20,8 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
     /** Last state handed to the player tab; null when the tab's own state is unknown. */
     let applied: DesiredPlayerState | null = null;
     let tabLost = false;
+    /** The tab has not confirmed the last stop, so a song may still be playing there. */
+    let stopPending = false;
     let timer: ReturnType<typeof setInterval> | null = null;
     let pollInFlight: Promise<void> | null = null;
     let surfaceReady: Promise<void> = Promise.resolve();
@@ -84,10 +86,15 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
             if (event) { eventSequence = event.sequence; await publish(event); }
         }
     };
-    /** For settings, which are safe to repeat. They fail while the page is still loading, so the next poll tries again. */
-    const delivered = async (setting: string, action: Promise<void>): Promise<boolean> => {
-        try { await action; return true; }
-        catch (error) { log(`${setting} not applied yet; trying again`, error); return false; }
+    const undelivered = new Set<string>();
+    /** For commands that are safe to repeat. They fail while the page is still loading, so the next poll tries again. */
+    const delivered = async (command: string, action: Promise<void>): Promise<boolean> => {
+        try { await action; undelivered.delete(command); return true; }
+        catch (error) {
+            if (!undelivered.has(command)) log(`${command} not applied yet; trying again`, error);
+            undelivered.add(command);
+            return false;
+        }
     };
     /** After an extension reload the tab may already be playing the right song: take it over without a reload. */
     const takeOver = async (play: Play, desired: DesiredPlayerState): Promise<boolean> => {
@@ -111,13 +118,18 @@ export async function startBackground(browserApi: typeof browser, options?: Exte
         if (applied && !previous) pending.clear();
         if (!play) {
             Object.assign(state, { volume: desired.volume, desiredPaused: desired.paused });
-            if (!previous || state.commandId) await attempt(player.stop());
+            if (!previous || state.commandId || stopPending) stopPending = !await delivered('stop', player.stop());
         } else if (!previous || play.commandId !== state.commandId) {
+            stopPending = false;
             log('load', { commandId: play.commandId, takeOver: !previous });
             Object.assign(state, { volume: desired.volume, desiredPaused: desired.paused });
             if (previous || !await takeOver(play, desired)) await attempt(player.play(play));
         } else {
-            if (desired.pauseRequests !== previous.pauseRequests) await attempt(player.setPaused(desired.paused));
+            if (desired.pauseRequests !== previous.pauseRequests) {
+                // Resume can be refused for good (autoplay), so only that is reported instead of repeated.
+                if (!desired.paused) await attempt(player.setPaused(false));
+                else if (!await delivered('pause', player.setPaused(true))) settled.pauseRequests = previous.pauseRequests;
+            }
             if (desired.volume !== previous.volume && !await delivered('volume', player.setVolume(desired.volume))) settled.volume = previous.volume;
             if (play.pitchSemitones !== previous.play?.pitchSemitones && !await delivered('key', player.setPitch(play))) settled.play = previous.play;
         }
