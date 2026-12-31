@@ -1,5 +1,5 @@
 /* global browser */
-import { DEFAULT_CONTROLLER_URL, parseOverlaySettings, parseStoredConfig } from './config';
+import { CONFIG_KEYS, DEFAULT_CONTROLLER_URL, parseOverlaySettings, parseStoredConfig } from './config';
 
 type StartResult = { ok?: boolean; tabId?: number | null; error?: string } | undefined;
 
@@ -15,7 +15,7 @@ function setStatus(message: string, error = false) {
 }
 
 async function load() {
-    const config = parseStoredConfig(await browser.storage.local.get(['baseUrl', 'token', 'overlay']));
+    const config = parseStoredConfig(await browser.storage.local.get(CONFIG_KEYS));
     if (baseUrl) baseUrl.value = config.baseUrl;
     if (token) token.value = config.token;
     const nowSinging = document.querySelector<HTMLInputElement>('#overlay-now-singing');

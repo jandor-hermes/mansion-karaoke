@@ -1,3 +1,5 @@
+import { bridgeRequest, type BridgeNode } from './bridge';
+
 export const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 
 export type LoadVideoCommand = { type: 'loadVideo'; videoId: string; position: number };
@@ -17,8 +19,6 @@ export function parseLoadVideoCommand(value: unknown): LoadVideoCommand | null {
     return { type: 'loadVideo', videoId: candidate.videoId, position: candidate.position };
 }
 
-export type BridgeNode = EventTarget & { dataset: Record<string, string | undefined> };
-
 export function requestPageLoad(
     node: BridgeNode,
     channel: string,
@@ -28,33 +28,10 @@ export function requestPageLoad(
     const command = parseLoadVideoCommand(value);
     if (!command) return Promise.reject(new Error('invalid loadVideo command'));
     if (!/^[A-Za-z0-9_-]+$/.test(channel)) return Promise.reject(new Error('invalid bridge channel'));
-    const requestId = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    return new Promise((resolve, reject) => {
-        const responseEvent = `karaoke-load-response-${channel}`;
-        const cleanup = () => {
-            clearTimeout(timeout);
-            node.removeEventListener(responseEvent, onResponse);
-        };
-        const onResponse = () => {
-            try {
-                const envelope = JSON.parse(node.dataset.karaokeResponse ?? 'null') as { requestId?: unknown; result?: unknown } | null;
-                if (envelope?.requestId !== requestId) return;
-                const result = parseLoadVideoResult(envelope.result);
-                if (!result || result.videoId !== command.videoId) throw new Error('invalid page-bridge response');
-                cleanup();
-                resolve(result);
-            } catch (error) {
-                cleanup();
-                reject(error);
-            }
-        };
-        const timeout = setTimeout(() => {
-            cleanup();
-            reject(new Error('page-bridge response timed out'));
-        }, timeoutMs);
-        node.addEventListener(responseEvent, onResponse);
-        node.dataset.karaokeRequest = JSON.stringify({ requestId, videoId: command.videoId, position: command.position });
-        node.dispatchEvent(new Event(`karaoke-load-request-${channel}`));
+    return bridgeRequest(node, channel, 'Load', { videoId: command.videoId, position: command.position }, timeoutMs, 'page-bridge response timed out').then(answer => {
+        const result = parseLoadVideoResult(answer);
+        if (!result || result.videoId !== command.videoId) throw new Error('invalid page-bridge response');
+        return result;
     });
 }
 

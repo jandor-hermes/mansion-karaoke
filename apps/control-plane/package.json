@@ -3,15 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "start": "node dist/apps/control-plane/src/server.js",
+    "start": "bun src/server.ts",
     "test": "vitest run tests/*.test.ts",
-    "search:smoke": "node scripts/search-smoke.mjs"
+    "search:smoke": "bun scripts/search-smoke.ts"
   },
   "dependencies": {
     "youtubei": "^1.8.16",
-    "zod": "^3.24.0",
-    "typescript": "^5.7.3"
+    "zod": "^3.24.0"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

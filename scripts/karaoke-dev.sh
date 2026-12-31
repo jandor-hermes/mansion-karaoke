@@ -6,10 +6,10 @@ if [[ -d "$HOME/.bun/bin" ]]; then
 fi
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-BUN_VERSION="1.3.13"
+BUN_VERSION="1.4.5"
 STATE_DIR="$ROOT/.karaoke"
 TOKEN_FILE="$STATE_DIR/party-token"
-SERVER="$ROOT/apps/control-plane/dist/apps/control-plane/src/server.js"
+SERVER="$ROOT/apps/control-plane/src/server.ts"
 EXTENSION_MANIFEST="$ROOT/players/firefox-extension/dist/manifest.json"
 
 usage() {
@@ -17,8 +17,8 @@ usage() {
 Usage: ./scripts/karaoke-dev.sh <command>
 
 Commands:
-  prepare  Install dependencies and build the controller and Firefox extension
-  start    Start an already-built controller
+  prepare  Install dependencies and build the Firefox extension
+  start    Start the controller (run prepare first)
   run      Prepare, then start (default)
   doctor   Show the Bun and Node executables the launcher will use
   --help   Show this help
@@ -56,7 +56,6 @@ prepare() {
   bun install --cwd players/firefox-extension --no-save
   bun run firefox:build
   bun run firefox:verify
-  node apps/control-plane/scripts/build.mjs
   printf '\nBuild complete. Firefox manifest:\n  %s\n' "$EXTENSION_MANIFEST"
 }
 
@@ -77,9 +76,9 @@ party_token() {
 }
 
 start() {
-  require_command node
-  if [[ ! -f "$SERVER" || ! -f "$EXTENSION_MANIFEST" ]]; then
-    printf 'Build artifacts are missing. Run ./scripts/karaoke-dev.sh prepare first.\n' >&2
+  require_command bun
+  if [[ ! -f "$EXTENSION_MANIFEST" ]]; then
+    printf 'The Firefox extension is not built. Run ./scripts/karaoke-dev.sh prepare first.\n' >&2
     exit 1
   fi
 
@@ -95,7 +94,7 @@ start() {
   cd "$ROOT"
   KARAOKE_TOKEN="$token" \
     KARAOKE_ROOM_ID="${KARAOKE_ROOM_ID:-local}" \
-    node "$SERVER"
+    bun "$SERVER"
 }
 
 command="${1:-run}"

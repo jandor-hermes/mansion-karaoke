@@ -1,0 +1,59 @@
+name: Release
+
+# Bumps the version, commits it to main and tags it. The Host app workflow then
+# builds that tag and publishes the GitHub Release.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: Which part of the version to raise
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are made from main, not $GITHUB_REF_NAME"
+          exit 1
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .tool-versions
+
+      - name: Bump the version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          VERSION="$(node packaging/host/bump-version.mjs "$BUMP")"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # Atomic, so main and the tag change together or not at all. The push is
+      # refused if main has moved since this run started.
+      - name: Commit and tag
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -am "Bump version to $VERSION"
+          git tag "v$VERSION"
+          git push --atomic origin HEAD:main "v$VERSION"
+
+      # A tag pushed with the built-in token does not trigger other workflows.
+      - name: Start the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run host-app.yml --ref "v$VERSION"

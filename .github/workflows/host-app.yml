@@ -1,0 +1,129 @@
+name: Host app
+
+# Builds the self-contained app for every platform and starts each one on its own
+# operating system. Pushing a v* tag also publishes the archives as a GitHub
+# Release; the tag must match the version in package.json.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    # Not applied to tag pushes, so every tag builds.
+    paths: &paths
+      - '.github/workflows/host-app.yml'
+      - 'apps/control-plane/**'
+      - 'packages/playback-protocol/**'
+      - 'players/firefox-extension/**'
+      - 'packaging/host/**'
+      - 'package.json'
+      - 'bun.lock'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: host-app-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x64, runner: ubuntu-latest }
+          - { target: linux-arm64, runner: ubuntu-24.04-arm }
+          - { target: windows-x64, runner: windows-latest }
+          - { target: macos-arm64, runner: macos-15, macho: arm64 }
+          - { target: macos-x64, runner: macos-15-intel, macho: x86_64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      - name: Install dependencies
+        run: |
+          bun install --frozen-lockfile
+          bun install --cwd players/firefox-extension --frozen-lockfile
+
+      - name: Test
+        run: |
+          bun run --cwd apps/control-plane test
+          bun run firefox:test
+          bun run host:test
+
+      - name: Build
+        run: bun run host:build --target ${{ matrix.target }}
+
+      # Starting the app is not enough: Rosetta runs an Intel program on Apple Silicon.
+      - name: Check the Mac architecture
+        if: matrix.macho
+        run: '[[ "$(lipo -archs "dist/host/${{ matrix.target }}/Mansion Karaoke.app/Contents/MacOS/Mansion Karaoke")" == "${{ matrix.macho }}" ]]'
+
+      # Downloads Firefox from Mozilla, starts it with a fresh profile and waits
+      # for the extension to connect to the controller.
+      - name: Start the packaged app
+        run: node packaging/host/smoke.mjs --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: Mansion-Karaoke-${{ matrix.target }}
+          path: |
+            dist/host/${{ matrix.target }}/Mansion-Karaoke-*.zip
+            dist/host/${{ matrix.target }}/Mansion-Karaoke-*.tar.gz
+            dist/host/${{ matrix.target }}/*.sha256
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: Mansion-Karaoke-*
+          path: dist
+          merge-multiple: true
+
+      - name: Validate tag version
+        run: |
+          EXPECTED="${GITHUB_REF_NAME#v}"
+          for asset in dist/Mansion-Karaoke-*.zip dist/Mansion-Karaoke-*.tar.gz; do
+            case "$asset" in
+              "dist/Mansion-Karaoke-${EXPECTED}-Linux-"* | "dist/Mansion-Karaoke-${EXPECTED}-Windows-"* | "dist/Mansion-Karaoke-${EXPECTED}-macOS-"*) ;;
+              *) echo "Asset version does not match tag: $asset" >&2; exit 1 ;;
+            esac
+          done
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz > checksums.txt
+          # The README tells people how to check a download against its .sha256 file.
+          assets=(Mansion-Karaoke-*.zip Mansion-Karaoke-*.tar.gz Mansion-Karaoke-*.sha256 checksums.txt)
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" \
+              --clobber \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Mansion Karaoke ${GITHUB_REF_NAME}" \
+              --generate-notes
+          fi

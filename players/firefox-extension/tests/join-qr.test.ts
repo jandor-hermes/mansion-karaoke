@@ -26,6 +26,10 @@ describe('TV join QR', () => {
         expect(host.id).toBe(JOIN_QR_ID);
         expect(player.appendChild).toHaveBeenCalledWith(host);
         expect(image.src).toMatch(/^data:image\//);
+        expect(host.style.cssText).toContain('top:clamp(12px,1.67vh,40px);right:clamp(12px,1.67vh,40px)');
+        expect(host.style.cssText).toContain('font:700 clamp(12px,2.22vh,48px)');
+        expect(image.style.cssText).toContain('width:clamp(116px,19.45vh,430px);height:clamp(116px,19.45vh,430px)');
+        expect(image.width).toBeUndefined();
     });
 
     it('retrieves join info using the configured bearer token', async () => {

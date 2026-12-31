@@ -1,0 +1,2 @@
+# The build checks the hash of this vendored code, so Windows checkouts must not change its line endings.
+players/firefox-extension/vendor/** -text

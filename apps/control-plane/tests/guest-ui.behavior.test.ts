@@ -97,7 +97,7 @@ function boot(options: { stored?: Record<string, string>, fetch: (path: string, 
     const documentListeners = new Map<string, Listener[]>();
     const document = {
         getElementById: (id: string) => nodes.get(id) || null,
-        querySelectorAll: (_selector: string) => [],
+        querySelectorAll: () => [],
         visibilityState: 'visible',
         addEventListener: (type: string, listener: Listener) => {
             const listeners = documentListeners.get(type) || [];
@@ -130,6 +130,30 @@ class FakeWorker {
 }
 
 describe('guest UI resilience', () => {
+    it('escapes names exactly once', async () => {
+        const song = { videoId: 'song', title: "Don't Stop", channel: 'Rock & Roll', requestedBy: "D'Arcy <b>" };
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async () => response(200, {
+                current: { ...song, itemId: 'now' },
+                queue: [{ ...song, itemId: 'q1' }, { ...song, itemId: 'q2' }, { ...song, itemId: 'q3' }],
+                history: [{ ...song, itemId: 'old', reason: 'ended' }],
+                playback: { state: 'playing', error: null, connected: true, volume: .75 },
+            }),
+        });
+        await settle();
+        const details = 'Rock &amp; Roll · Requested by D&#39;Arcy &lt;b&gt;</span>';
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('Now playing · ' + details);
+        expect(page.nodes.get('history-list')!.innerHTML).toContain(details);
+
+        const button = new FakeNode();
+        button.tagName = 'button';
+        button.dataset.itemId = 'q2';
+        page.nodes.get('queue-list')!.dispatch('click', { target: button });
+        expect(page.nodes.get('queue-item-up')!.getAttribute('aria-label')).toBe("Move Don't Stop up");
+        expect(page.nodes.get('queue-item-down')!.getAttribute('aria-label')).toBe("Move Don't Stop down");
+    });
+
     it('keeps a saved token through a startup network outage and recovers on its retry timer', async () => {
         let attempts = 0;
         const page = boot({
@@ -137,7 +161,7 @@ describe('guest UI resilience', () => {
             fetch: async () => {
                 attempts++;
                 if (attempts === 1) throw new TypeError('network down');
-                return response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+                return response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
             },
         });
 
@@ -149,20 +173,19 @@ describe('guest UI resilience', () => {
         page.timers[0]!();
         await settle();
         expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/connected/i);
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
         // The periodic retry remains active after recovery; a subsequent successful
         // refresh keeps the authoritative connected state.
         page.timers[0]!();
         await settle();
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/connected/i);
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
     });
 
-    it('expires unchanged playback snapshots after ten seconds and recovers on a new heartbeat', async () => {
-        let now = 1_000_000;
+    it('takes the player connection from the controller, whatever the phone clock says', async () => {
         const realNow = Date.now;
-        Date.now = () => now;
+        Date.now = () => realNow() + 3_600_000;
         try {
-            const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: now, volume: .75 } };
+            const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: realNow(), connected: true, volume: .75 } };
             const page = boot({
                 stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
                 fetch: async () => response(200, status),
@@ -170,15 +193,13 @@ describe('guest UI resilience', () => {
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
 
-            page.timers[0]!();
-            await settle();
-            now += 10001;
+            status.playback.connected = false;
             page.timers[0]!();
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Playback state unavailable');
             expect(page.nodes.get('control-status')!.textContent).toMatch(/disconnected/i);
 
-            status.playback.lastSeen = now;
+            status.playback.connected = true;
             page.timers[0]!();
             await settle();
             expect(page.nodes.get('control-toggle')!.getAttribute('aria-label')).toBe('Pause playback');
@@ -187,16 +208,16 @@ describe('guest UI resilience', () => {
         }
     });
 
-    it('distinguishes extension connection from loading playback and gives Skip guidance for player errors', async () => {
-        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'loading', error: null as string | null, lastSeen: Date.now(), volume: .75 } };
+    it('tells guests a song is loading without player jargon, and suggests Skip for errors', async () => {
+        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'loading', error: null as string | null, connected: true, volume: .75 } };
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async () => response(200, status),
         });
         await settle();
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/extension connected/i);
-        expect(page.nodes.get('control-status')!.textContent).toMatch(/playback.*not observed|skip/i);
-        expect(page.nodes.get('control-status')!.textContent).not.toBe('Player connected. Controls reflect the TV.');
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('<span>Loading…</span>');
+        expect(page.nodes.get('hero-state')!.textContent).toBe('Loading…');
+        expect(page.nodes.get('control-status')!.textContent).toBe('');
 
         status.playback.state = 'error';
         status.playback.error = 'Video unavailable';
@@ -204,6 +225,16 @@ describe('guest UI resilience', () => {
         await settle();
         expect(page.nodes.get('control-status')!.textContent).toMatch(/Video unavailable/);
         expect(page.nodes.get('control-status')!.textContent).toMatch(/Skip/i);
+    });
+
+    it('blames the internet connection, not the song, during an outage', async () => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async () => response(200, { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'error', error: 'Still loading', connected: true, offline: true, volume: .75 } }),
+        });
+        await settle();
+        expect(page.nodes.get('now-playing')!.innerHTML).toContain('No internet');
+        expect(page.nodes.get('control-status')!.textContent).not.toMatch(/Skip|Still loading/);
     });
 
     it('ignores an older full-search response after a newer search completes', async () => {
@@ -257,7 +288,7 @@ describe('guest UI resilience', () => {
     it('escapes the video id in the action-sheet preview link', async () => {
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
-            fetch: async (path, init) => {
+            fetch: async (path) => {
                 if (path === '/status') return response(200, { current: null, queue: [], history: [], playback: {} });
                 if (path === '/search') return response(200, { items: [{ id: 'abc"<script>', title: 'Evil' }] });
                 throw new Error(`unexpected ${path}`);
@@ -322,6 +353,26 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('results')!.classList.contains('searching')).toBe(false);
     });
 
+    it('clears the search text with the X button and brings back recent searches', async () => {
+        const page = boot({
+            stored: { 'karaoke-recent-searches': JSON.stringify(['sweet caroline']) },
+            fetch: async () => response(200, {}),
+        });
+        await settle();
+        const input = page.nodes.get('karaoke-search')!;
+        const clear = page.nodes.get('search-clear')!;
+        expect(clear.hidden).toBe(true);
+
+        input.value = 'abba';
+        input.dispatch('input');
+        expect(clear.hidden).toBe(false);
+
+        clear.dispatch('click');
+        expect(input.value).toBe('');
+        expect(clear.hidden).toBe(true);
+        expect(page.nodes.get('search-suggestions')!.innerHTML).toContain('sweet caroline');
+    });
+
     it('shows labeled recent-search suggestions when the empty search input is focused', async () => {
         const page = boot({
             stored: {
@@ -383,8 +434,29 @@ describe('guest UI resilience', () => {
         expect(page.nodes.get('queue-status')!.textContent).toBe('');
     });
 
+    it('says when the queue is full and lets the guest try again', async () => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path) => {
+                if (path === '/status') return response(200, { current: null, queue: [], history: [], playback: {} });
+                if (path === '/search') return response(200, { items: [{ id: 'song-id', title: 'Song' }] });
+                return response(409);
+            },
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+
+        const add = page.nodes.get('results')!.children[0]!.querySelector('.quick-add')!;
+        add.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toContain('The queue is full');
+        expect(add.disabled).toBe(false);
+    });
+
     it('uses the shared observed playback state for every phone and restores controls after a failed command', async () => {
-        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'paused', error: null, lastSeen: Date.now(), volume: .5 } };
+        const status = { current: { itemId: 'now', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'paused', error: null, connected: true, volume: .5 } };
         const resumeRequest = deferred<any>();
         const requests: string[] = [];
         const makePhone = () => boot({
@@ -421,7 +493,7 @@ describe('guest UI resilience', () => {
         const page = boot({
             stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
             fetch: async (path, init) => {
-                if (path === '/status') return response(200, { current: { itemId: 'displayed-item', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+                if (path === '/status') return response(200, { current: { itemId: 'displayed-item', videoId: 'song', title: 'Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
                 if (path === '/control/skip') { skipBody = JSON.parse(String(init?.body)); return response(409); }
                 throw new Error(`unexpected ${path}`);
             },
@@ -443,7 +515,7 @@ describe('guest pitch controls', () => {
         current: { itemId: 'now', videoId: 'song', title: 'Current Song', pitchSemitones: 0 },
         queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
         history: [],
-        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        playback: { state: 'playing', error: null, connected: true, volume: .75 },
         ...overrides,
     });
 
@@ -521,7 +593,7 @@ describe('guest pitch controls', () => {
     });
 
     it('shows why the Key group is unavailable while the player is disconnected', async () => {
-        const page = bootPitch(async () => response(200, liveStatus({ playback: { state: 'playing', error: null, lastSeen: 0, volume: .75 } })));
+        const page = bootPitch(async () => response(200, liveStatus({ playback: { state: 'playing', error: null, connected: false, volume: .75 } })));
         await settle();
 
         expect(page.nodes.get('pitch-up')!.disabled).toBe(true);
@@ -680,10 +752,10 @@ describe('guest pitch controls', () => {
 
 describe('guest direct-apply interrupt with undo', () => {
     const playingStatus = (overrides: Record<string, unknown> = {}) => ({
-        current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim' },
+        current: { itemId: 'now', videoId: 'current-vid', title: 'Current Song', channel: 'Now Ch', duration: '2:00', thumbnail: 'http://img/now', requestedBy: 'Kim', pitchSemitones: -3 },
         queue: [{ itemId: 'q1', videoId: 'queued', title: 'Queued Song', pitchSemitones: 0 }],
         history: [],
-        playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 },
+        playback: { state: 'playing', error: null, connected: true, volume: .75 },
         ...overrides,
     });
 
@@ -721,7 +793,7 @@ describe('guest direct-apply interrupt with undo', () => {
 
         expect(sheet.hidden).toBe(true);
         expect(bodies).toContainEqual({ path: '/queue/play-now', body: expect.objectContaining({ videoId: 'result-vid', title: 'New Pick', requestedBy: 'Ada' }) });
-        expect(page.nodes.get('toast')!.textContent).toContain('Now playing');
+        expect(page.nodes.get('toast-text')!.textContent).toContain('Now playing');
         expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
     });
 
@@ -756,7 +828,7 @@ describe('guest direct-apply interrupt with undo', () => {
         page.nodes.get('action-now')!.dispatch('click');
         await settle();
 
-        expect(page.nodes.get('toast')!.textContent).toBe('Playing now.');
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Playing now.');
         expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
     });
 
@@ -785,10 +857,20 @@ describe('guest direct-apply interrupt with undo', () => {
             channel: 'Now Ch',
             duration: '2:00',
             thumbnail: 'http://img/now',
-            requestedBy: 'Ada',
+            requestedBy: 'Kim',
+            pitchSemitones: -3,
             itemId: expect.any(String),
         });
         expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
+
+        // Undo has to work again for the next interruption.
+        page.nodes.get('results')!.children[0]!.querySelector('.result-main')!.dispatch('click');
+        page.nodes.get('action-now')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-undo')!).toMatchObject({ hidden: false, disabled: false });
+        page.nodes.get('toast-undo')!.dispatch('click');
+        await settle();
+        expect(bodies.filter((entry) => entry.path === '/queue/next')).toHaveLength(2);
     });
 
     it('keeps the Clear-queue confirm gate before destroying the queue', async () => {
@@ -870,7 +952,7 @@ describe('guest profile flow', () => {
 });
 
 describe('guest status worker wiring', () => {
-    const liveStatus = () => ({ current: { itemId: 'now', videoId: 'song', title: 'Current Song' }, queue: [], history: [], playback: { state: 'playing', error: null, lastSeen: Date.now(), volume: .75 } });
+    const liveStatus = () => ({ current: { itemId: 'now', videoId: 'song', title: 'Current Song' }, queue: [], history: [], playback: { state: 'playing', error: null, connected: true, volume: .75 } });
 
     function bootWithWorker(fetch: (path: string, init?: any) => Promise<any>) {
         const workers: FakeWorker[] = [];
@@ -1014,5 +1096,159 @@ describe('guest worker script', () => {
         worker.receive({ type: 'stop' });
         await vi.advanceTimersByTimeAsync(60_000);
         expect(polls).toBe(1);
+    });
+});
+
+describe('telling guests when they are up', () => {
+    const item = (itemId: string, requestedBy: string) => ({ itemId, videoId: 'song', title: 'Song ' + itemId, requestedBy, pitchSemitones: 0 });
+    const statusOf = (current: any, queue: any[], waits: number[]) => ({
+        current, queue, upcoming: queue.map((entry, index) => ({ itemId: entry.itemId, startsInSeconds: waits[index] })), history: [],
+        playback: { state: 'playing', error: null, lastSeen: 1, connected: true, volume: .75 },
+    });
+    function bootTurns(initial: any) {
+        const state = { status: initial };
+        const page = boot({ stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada  Lovelace' }, fetch: async () => response(200, state.status) });
+        const show = async (status: any) => { state.status = status; page.timers[0]!(); await settle(); };
+        return { ...page, show };
+    }
+
+    it('counts down to the next own song, alerts once when next, then says it is their turn', async () => {
+        const [bob, cat, ada] = [item('b', 'Bob'), item('c', 'Cat'), item('a', 'ada lovelace')];
+        const page = bootTurns(statusOf(bob, [cat, ada], [100, 480]));
+        await settle();
+        const turn = page.nodes.get('turn')!;
+        expect(turn.textContent).toBe('You’re up in 2 songs, about 8 min');
+        expect(turn.classList.contains('soon')).toBe(false);
+        expect(page.nodes.get('toast-text')!.textContent).toBe('');
+
+        page.nodes.get('toast')!.hidden = true;
+        await page.show(statusOf(cat, [ada], [200]));
+        expect(turn.textContent).toBe('🎤 You’re next — about 3 min');
+        expect(turn.classList.contains('soon')).toBe(true);
+        expect(page.nodes.get('toast-text')!.textContent).toBe('You’re next! Get ready to sing.');
+
+        page.nodes.get('toast')!.hidden = true;
+        await page.show(statusOf(cat, [ada], [30]));
+        expect(turn.textContent).toBe('🎤 You’re next — less than a minute');
+        expect(page.nodes.get('toast')!.hidden).toBe(true);
+
+        await page.show(statusOf(ada, [], []));
+        expect(turn.textContent).toBe('🎤 You’re up — sing!');
+        await page.show(statusOf(bob, [], []));
+        expect(turn.hidden).toBe(true);
+    });
+
+    it('marks own songs in the queue', async () => {
+        const page = bootTurns(statusOf(item('b', 'Bob'), [item('c', 'Cat'), item('a', 'Ada Lovelace')], [1, 2]));
+        await settle();
+        const html = page.nodes.get('queue-list')!.innerHTML;
+        expect(html.match(/class="queued mine"/g)).toHaveLength(1);
+        expect(html).toContain('Your song');
+        expect(html).toContain('Requested by Cat');
+    });
+});
+
+describe('adding songs from the action sheet', () => {
+    it.each(['action-add', 'action-next'])('leaves %s usable for the next song', async (button) => {
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path) => response(200, path === '/search' ? { items: [{ id: 'song', title: 'Song' }] } : { current: null, queue: [], history: [], playback: {} }),
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+        page.nodes.get('results')!.children[0]!.querySelector('.result-main')!.dispatch('click');
+        page.nodes.get(button)!.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.nodes.get(button)!.disabled).toBe(false);
+    });
+});
+
+describe('songs that are already queued', () => {
+    const queued = (videoId: string, requestedBy?: string) => ({ itemId: 'q-' + videoId, videoId, title: videoId, requestedBy, pitchSemitones: 0 });
+    async function bootSearch(initial: any, results = ['playing', 'sarahs', 'mine', 'fresh'].map((id) => ({ id, title: id }))) {
+        const state = { status: { history: [], playback: { state: 'playing', connected: true, volume: .75 }, ...initial } };
+        const posts: Array<{ path: string, body: any }> = [];
+        const page = boot({
+            stored: { 'karaoke-token-party-room': 'saved-token', 'karaoke-name-party-room': 'Ada' },
+            fetch: async (path, init) => {
+                if (path === '/search') return response(200, { items: results });
+                if (path !== '/status') posts.push({ path, body: JSON.parse(String(init?.body)) });
+                return response(200, path === '/status' ? state.status : { position: 2 });
+            },
+        });
+        await settle();
+        page.nodes.get('karaoke-search')!.value = 'song';
+        page.nodes.get('search-form')!.dispatch('submit');
+        await settle();
+        const rows = () => page.nodes.get('results')!.children;
+        return { ...page, state, posts, rows, html: () => rows().map((row) => row.querySelector('.result-main')!.innerHTML) };
+    }
+    const initial = { current: queued('playing', 'Bob'), queue: [queued('sarahs', 'Sarah'), queued('mine', 'ada')] };
+
+    it('marks them in search results and keeps the marks current', async () => {
+        const page = await bootSearch(initial);
+        expect(page.html()[0]).toContain('Playing now');
+        expect(page.html()[1]).toContain('Already queued by Sarah');
+        expect(page.html()[2]).toContain('Already queued by you');
+        expect(page.html()[3]).not.toContain('already');
+
+        page.state.status = { ...page.state.status, queue: [queued('fresh', '<b>Eve</b>')] };
+        page.timers[0]!();
+        await settle();
+        expect(page.html()[1]).not.toContain('already');
+        expect(page.html()[3]).toContain('Already queued by &lt;b&gt;Eve&lt;/b&gt;');
+    });
+
+    it('says so in the action sheet', async () => {
+        const page = await bootSearch(initial);
+        page.rows()[1]!.querySelector('.result-main')!.dispatch('click');
+        expect(page.nodes.get('action-duplicate')!).toMatchObject({ hidden: false, textContent: 'Already queued by Sarah' });
+        page.rows()[3]!.querySelector('.result-main')!.dispatch('click');
+        expect(page.nodes.get('action-duplicate')!.hidden).toBe(true);
+    });
+
+    it('warns after adding a repeat, and Undo removes only the new copy', async () => {
+        const page = await bootSearch(initial);
+        const add = page.rows()[1]!.querySelector('.quick-add')!;
+        add.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added again — already queued by Sarah.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+        page.nodes.get('toast-undo')!.dispatch('click');
+        await settle();
+        await settle();
+        expect(page.posts.map(({ path }) => path)).toEqual(['/queue', '/queue/remove']);
+        expect(page.posts[1]!.body.itemId).toBe(page.posts[0]!.body.itemId);
+        expect(add).toMatchObject({ textContent: '＋', disabled: false });
+    });
+
+    it('warns about another version of a queued or playing song', async () => {
+        const page = await bootSearch({
+            current: { ...queued('v1', 'Bob'), title: 'Adele - Hello (Karaoke Version)' },
+            queue: [{ ...queued('v2', 'Sarah'), title: 'ABBA - Dancing Queen (Karaoke Version)' }],
+        }, [
+            { id: 'v3', title: 'Hello - Adele | Karaoke Version | KaraFun' },
+            { id: 'v4', title: 'DANCING QUEEN - ABBA (HD Karaoke)' },
+            { id: 'v5', title: 'Lionel Richie - Hello (Karaoke Version)' },
+        ]);
+        expect(page.html()[0]).toContain('Another version is playing now');
+        expect(page.html()[1]).toContain('Another version already queued by Sarah');
+        expect(page.html()[2]).not.toContain('already');
+        page.rows()[1]!.querySelector('.quick-add')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added — another version already queued by Sarah.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(false);
+    });
+
+    it('adds other songs without a warning', async () => {
+        const page = await bootSearch(initial);
+        page.rows()[3]!.querySelector('.quick-add')!.dispatch('click');
+        await settle();
+        expect(page.nodes.get('toast-text')!.textContent).toBe('Added — currently #3 in queue.');
+        expect(page.nodes.get('toast-undo')!.hidden).toBe(true);
     });
 });

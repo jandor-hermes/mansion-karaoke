@@ -56,7 +56,7 @@ test('prepare installs from the repository without rewriting its lockfile', () =
   for (const command of ['bun', 'node']) {
     const target = path.join(bin, command);
     writeFileSync(target, command === 'bun'
-      ? `#!/bin/sh\nif [ "$1" = "--version" ]; then printf '1.3.13\\n'; exit 0; fi\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`
+      ? `#!/bin/sh\nif [ "$1" = "--version" ]; then printf '1.4.5\\n'; exit 0; fi\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`
       : `#!/bin/sh\nprintf '%s %s\\n' '${command}' "$*" >> "$COMMAND_LOG"\n`);
     chmodSync(target, 0o755);
   }
@@ -72,9 +72,9 @@ test('start prints a controller URL using the configured port', () => {
   const home = mkdtempSync(path.join(tmpdir(), 'karaoke-dev-start-'));
   const bin = path.join(home, '.bun', 'bin');
   mkdirSync(bin, { recursive: true });
-  const node = path.join(bin, 'node');
-  writeFileSync(node, '#!/bin/sh\nexit 0\n');
-  chmodSync(node, 0o755);
+  const bun = path.join(bin, 'bun');
+  writeFileSync(bun, '#!/bin/sh\necho "bun $*"\n');
+  chmodSync(bun, 0o755);
 
   const result = run(['start'], {
     HOME: home,
@@ -84,4 +84,5 @@ test('start prints a controller URL using the configured port', () => {
   });
   assert.equal(result.status, 0, result.stderr);
   assert.match(result.stdout, /Controller URL: http:\/\/127\.0\.0\.1:4321/);
+  assert.match(result.stdout, /^bun .*apps\/control-plane\/src\/server\.ts$/m);
 });

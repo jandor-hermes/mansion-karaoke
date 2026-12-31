@@ -1,8 +1,8 @@
 /**
  * Auto-KJ — singer-turn scheduler (pure functions, no clock dependency).
  *
- * The queue stays a linear list for display and playback; placement is
- * calculated from per-singer turns. See AUTO-KJ-PLAN.md for the behavior
+ * The queue is stored as a linear list; placement is calculated from
+ * per-singer turns, and `playOrder` gives the order it is shown and played in. See AUTO-KJ-PLAN.md for the behavior
  * contract and the verification cases mirrored in tests/auto-kj.test.ts.
  */
 
@@ -63,8 +63,24 @@ function fairIndex(newSingerKey: string, newDepth: number, newArrival: number, n
 }
 
 /**
+ * First gap an automatic insertion may use: just past the on-deck song (the one
+ * the playback guard would play next), so adding a song never bumps whoever is
+ * already up next. The exception is an automatic repeat by the current singer
+ * with nobody else to promote: a different singer should break up that run.
+ */
+function firstOpenGap(queue: readonly SchedulingItem[], currentSingerKey: string | null): number {
+    if (queue.length === 0) return 0;
+    const onDeckIndex = chooseNextIndex(queue, currentSingerKey);
+    const onDeck = queue[onDeckIndex];
+    if (onDeck.singerKey === currentSingerKey && onDeck.placement !== 'manual') return 0;
+    return onDeckIndex + 1;
+}
+
+/**
  * Choose the insertion index for a new item with the given singer key.
+ * `currentSingerKey` is whoever is singing now (null when nobody is).
  *
+ * Gaps ahead of the on-deck song are never considered (see firstOpenGap).
  * Adding never re-sorts the existing queue: every candidate gap keeps existing
  * items in their relative order. Candidate gaps are scored by (1) how many
  * existing items with a smaller fair-key the insertion would jump over, (2)
@@ -78,19 +94,21 @@ export function chooseInsertionIndex(
     newItem: { singerKey: string; arrivalSequence: number },
     queue: readonly SchedulingItem[],
     state: SchedulerState,
+    currentSingerKey: string | null = null,
 ): number {
     const pendingSameSinger = queue.filter((item) => item.singerKey === newItem.singerKey).length;
     const newLastTurn = lastTurn(newItem.singerKey, state);
     const newKey: [number, number, number] = [pendingSameSinger + 1, newLastTurn, newItem.arrivalSequence];
     const ideal = fairIndex(newItem.singerKey, pendingSameSinger + 1, newItem.arrivalSequence, newLastTurn, queue, state);
     const keys = queue.map((item, index) => orderKey(item, queue, index, state));
-    let best = 0;
+    const firstGap = firstOpenGap(queue, currentSingerKey);
+    let best = firstGap;
     let bestScore: [number, number, number, number] | null = null;
     const scoreLess = (a: [number, number, number, number], b: [number, number, number, number]) => {
         for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) return a[i] < b[i]; }
         return false;
     };
-    for (let gap = 0; gap <= queue.length; gap++) {
+    for (let gap = firstGap; gap <= queue.length; gap++) {
         let inversions = 0;
         for (let i = gap; i < queue.length; i++) if (keyCompare(keys[i], newKey) < 0) inversions++;
         const adjacency = (queue[gap - 1]?.singerKey === newItem.singerKey || queue[gap]?.singerKey === newItem.singerKey) ? 1 : 0;
@@ -114,7 +132,6 @@ export function chooseInsertionIndex(
 export function chooseNextIndex(
     queue: readonly SchedulingItem[],
     previousSingerKey: string | null,
-    _state: SchedulerState,
 ): number {
     if (!previousSingerKey || queue.length === 0) return 0;
     if (queue[0].singerKey !== previousSingerKey) return 0;
@@ -128,4 +145,17 @@ export function chooseNextIndex(
         if (item.placement === 'manual') return 0;
     }
     return 0;
+}
+
+/** The order `queue` will really play in, applying the playback guard at every step. */
+export function playOrder<Item extends SchedulingItem>(queue: readonly Item[], currentSingerKey: string | null): Item[] {
+    const waiting = [...queue];
+    const order: Item[] = [];
+    let previous = currentSingerKey;
+    while (waiting.length > 0) {
+        const [next] = waiting.splice(chooseNextIndex(waiting, previous), 1);
+        order.push(next);
+        previous = next.singerKey;
+    }
+    return order;
 }

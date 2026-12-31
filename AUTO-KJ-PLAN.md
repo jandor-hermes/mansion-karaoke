@@ -18,7 +18,8 @@ Auto-KJ maintains these invariants for automatically placed songs:
    the same applies to third turns, fourth turns, and so on.
 3. **Newcomer bump:** somebody with no completed turn enters the current
    rotation ahead of repeat turns. They do not jump ahead of another newcomer
-   who was already waiting.
+   who was already waiting, and they do not displace the song that is already
+   up next (see 7).
 4. **Recency breaks ties:** among singers at the same rotation depth, the singer
    who has gone longest since their last completed turn goes first. Never-sang
    singers count as least recently served; their original arrival order breaks
@@ -28,6 +29,11 @@ Auto-KJ maintains these invariants for automatically placed songs:
 6. **Existing manual ordering wins:** moving an item with ▲/▼ marks that item as
    manually placed. Auto-KJ does not move it later. Play next and Play now are
    also explicit manual overrides.
+7. **The up-next song is protected:** an ordinary Add never takes the up-next
+   spot from somebody else, however long it has been since the new requester
+   sang. The one exception is when the up-next song is an automatic repeat by
+   the person singing now and nobody else is waiting: the new singer goes first
+   so invariant 1 still holds.
 
 ### Direct answer on consecutive songs
 
@@ -57,8 +63,9 @@ identity later without changing the scheduler.
 
 ## Scheduler model
 
-The queue remains a linear list for display and playback, but placement is
-calculated from **per-singer turns**.
+The queue is stored as a linear list, and placement in it is calculated from
+**per-singer turns**. Guests see it in playback order, which can differ from the
+stored order because of the playback safety guard below.
 
 For each queued item, calculate its `turnDepth`: its 1-based position among
 that singer's pending songs. A singer's first pending song is depth 1, their
@@ -84,11 +91,11 @@ the fair-key position rather than rejecting the enqueue.
 ### Placement without surprising reshuffles
 
 Adding a song does **not** re-sort the existing queue. The server evaluates all
-possible insertion gaps for the new item, rejects same-singer adjacency gaps
+possible insertion gaps behind the up-next song, rejects same-singer adjacency gaps
 when alternatives exist, and chooses the gap closest to the ideal singer-turn
-ordering. Existing items retain their relative order.
+ordering. Existing items retain their relative stored order.
 
-That preserves a stable phone display while giving every new song a good
+That keeps the phone display mostly stable while giving every new song a good
 default position.
 
 ### Playback safety guard
@@ -129,8 +136,8 @@ reset with it. No misleading partial reconstruction from history is needed.
 - `POST /queue`: use Auto-KJ and return `{ item, position, placement: 'auto' }`.
 - `POST /queue/next`: explicit override; insert at front and mark manual.
 - `POST /queue/play`: explicit override; unchanged.
-- `POST /queue/move`: move to requested position and mark the moved item
-  manual. A future optional "Return to rotation" action can clear this.
+- `POST /queue/move`: move to the requested position in playback order and
+  mark the moved item manual. A future optional "Return to rotation" action can clear this.
 - Normal ended/skip advancement: apply the playback safety guard before
   issuing the next play command.
 
@@ -147,8 +154,8 @@ Guests cannot change it.
 - Off: ordinary Add appends to the end of the queue. ▲/▼, Play next, and Play
   now retain their existing behavior.
 - On: future ordinary additions use Auto-KJ placement.
-- Changing the setting affects **future additions only**. It never reshuffles
-  the visible queue or changes the next song already waiting.
+- Changing the setting never reshuffles the stored queue. It does switch the
+  playback safety guard on or off, so the shown order and next song can change.
 - Persist the host's runtime choice across controller restarts. Once the host
   changes it, that persisted choice wins over the environment startup default.
 - Show the current mode beside the queue explanation so placement behavior is
@@ -173,7 +180,7 @@ Guests cannot change it.
 Create `apps/control-plane/src/auto-kj.ts` with small pure functions:
 
 - `normalizeSinger(requestedBy)`
-- `chooseInsertionIndex(newItem, queue, singerState)`
+- `chooseInsertionIndex(newItem, queue, singerState, currentSinger)`
 - `chooseNextIndex(queue, previousSinger, singerState)`
 
 The scheduler receives state explicitly and has no clock dependency.
@@ -200,9 +207,9 @@ Unit cases:
 
 - A adds three songs, then B adds one: B enters before A's next repeat.
 - A/B/C each add one: stable arrival order when nobody has sung.
-- A sings, then A and B enqueue: B precedes A by recency.
+- A is singing, then A and B enqueue: B precedes A's repeat.
 - A/B are waiting, newcomer C joins: C enters before repeat turns but does not
-  leapfrog an earlier never-sang singer.
+  leapfrog an earlier never-sang singer or the up-next song.
 - Same singer under spelling/case/whitespace variations normalizes together.
 - Only one singer queued: consecutive songs remain legal and enqueue succeeds.
 - Manual move creates A/A: order is preserved.

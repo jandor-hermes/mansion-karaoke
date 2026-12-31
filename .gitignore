@@ -8,6 +8,14 @@ node_modules
 # Local release packaging output
 /dist/
 
-apps/control-plane/dist/
-packaging/macos/release/
+players/firefox-extension/dist/
 players/firefox-extension/bun.lock
+
+# Personal Claude Code instructions
+CLAUDE.local.md
+
+# Editor working files
+# vim
+*.sw*
+
+4913

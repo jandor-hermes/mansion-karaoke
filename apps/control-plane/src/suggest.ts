@@ -1,4 +1,5 @@
-import type { SuggestionAdapter } from './index.js';
+/** Suggestions for a partly typed query: trimmed, distinct and best first. */
+export type SuggestionAdapter = { suggest(query: string): Promise<string[]> };
 
 type FetchLike = typeof fetch;
 

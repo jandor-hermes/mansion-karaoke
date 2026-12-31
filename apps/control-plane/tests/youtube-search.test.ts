@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createYoutubeInnertubeSearchAdapter,
+  createInnertubeSearchAdapter,
   normalizeInnertubeSearchResponse,
   type InnertubeClientLike,
 } from '../src/youtube-search.js';
@@ -48,9 +48,7 @@ describe('Innertube search normalization', () => {
     const client: InnertubeClientLike = {
       http: { post: async (endpoint: string, options: { data: Record<string, unknown> }) => { calls.push({ endpoint, data: options.data }); return { data: fixture }; } },
     };
-    const adapter = createYoutubeInnertubeSearchAdapter({
-      client,
-    });
+    const adapter = createInnertubeSearchAdapter(client);
 
     await expect(adapter.search('song')).resolves.toEqual(normalizeInnertubeSearchResponse(fixture));
     expect(calls).toEqual([{ endpoint: '/youtubei/v1/search', data: { query: 'song', params: 'EgIQAQ==' } }]);
@@ -61,7 +59,7 @@ describe('Innertube search normalization', () => {
     const client: InnertubeClientLike = {
       http: { post: async (_endpoint: string, options: { data: Record<string, unknown> }) => { calls.push(options.data); return { data: { contents: [] } }; } },
     };
-    const adapter = createYoutubeInnertubeSearchAdapter({ client });
+    const adapter = createInnertubeSearchAdapter(client);
 
     await adapter.search('ignored', 'next-token');
     expect(calls).toEqual([{ continuation: 'next-token' }]);
