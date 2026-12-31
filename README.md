@@ -9,11 +9,11 @@ There are two ways to run Mansion Karaoke:
 - **All-in-one app for Linux, Windows and macOS** — one download with nothing to set up. On first launch it fetches its own copy of Firefox and the uBlock Origin ad blocker from Mozilla, loads the player and connects it. Your normal Firefox is never touched.
 - **Run from source (macOS or Linux)** — the [developer workflow](#develop-from-source-macos-or-linux) builds and runs the controller and Firefox player from a clone. This is the path for contributors.
 
-The all-in-one app has not been widely tested, and no published release includes it yet; it will arrive with the next tagged release. Releases up to v0.1.5 contain only the older Mac app, which has been retired.
+The all-in-one app is available starting with v0.2.0 and has had limited testing. Releases up to v0.1.5 contain only the older Mac app, which has been retired.
 
 ## Quick start
 
-Once a release includes the app, download it from [GitHub Releases](https://github.com/jandor-hermes/mansion-karaoke/releases) and follow the guide for the host computer:
+Download the app from [GitHub Releases](https://github.com/jandor-hermes/mansion-karaoke/releases) and follow the guide for the host computer:
 
 - [Linux](FRIEND_SETUP_LINUX.md) (x64 or ARM64)
 - [Windows](FRIEND_SETUP_WINDOWS.md) 10 or 11 (x64)
